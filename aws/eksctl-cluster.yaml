@@ -1,0 +1,8 @@
+# EKS Auto Mode 클러스터 (노드·로드밸런서·EBS 디스크를 AWS가 관리)
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: kky-board
+  region: ap-northeast-2     # 서울
+autoModeConfig:
+  enabled: true

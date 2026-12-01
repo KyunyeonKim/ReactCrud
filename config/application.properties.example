@@ -1,0 +1,3 @@
+# 이 파일을 config/application.properties 로 복사하고 내 로컬 MySQL 계정을 넣으세요.
+spring.datasource.username=
+spring.datasource.password=

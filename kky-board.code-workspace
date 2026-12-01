@@ -1,0 +1,34 @@
+{
+  "folders": [
+    { "name": "kky-board-api (Spring)", "path": "." },
+    { "name": "kky-board-web (React)", "path": "../reactcrudpront" }
+  ],
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [],
+    "compounds": [
+      {
+        "name": "풀스택 실행 (Spring + React)",
+        "configurations": [
+          { "folder": "kky-board-api (Spring)", "name": "Spring (로컬 MySQL 3306)" },
+          { "folder": "kky-board-web (React)", "name": "React 개발 서버 (npm start)" }
+        ],
+        "stopAll": true
+      },
+      {
+        "name": "풀스택 실행 (도커 DB + Spring + React)",
+        "configurations": [
+          { "folder": "kky-board-api (Spring)", "name": "Spring (도커 DB 3307)" },
+          { "folder": "kky-board-web (React)", "name": "React 개발 서버 (npm start)" }
+        ],
+        "stopAll": true
+      }
+    ]
+  },
+  "settings": {
+    "files.exclude": {
+      "**/target": true,
+      "**/node_modules": true
+    }
+  }
+}

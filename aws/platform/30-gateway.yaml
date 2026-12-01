@@ -1,0 +1,29 @@
+# ALB 설정: 인터넷에서 접속 가능하게 (기본값은 internal)
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: kky-board-lbconfig
+  namespace: kky-board
+spec:
+  scheme: internet-facing
+---
+# 실제 입구 = ALB 1개. 각 앱의 HTTPRoute가 여기에 붙습니다.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: kky-board-gateway
+  namespace: kky-board
+spec:
+  gatewayClassName: kky-board-alb
+  infrastructure:
+    parametersRef:
+      group: gateway.k8s.aws
+      kind: LoadBalancerConfiguration
+      name: kky-board-lbconfig
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
