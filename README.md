@@ -3,7 +3,7 @@
 kkn-board 게시판의 **백엔드**입니다. Spring Boot + MySQL로 게시판 CRUD API를 제공하고,
 Docker / Kubernetes / AWS EKS로 배포할 수 있게 구성했습니다.
 
-- 프론트엔드 레포: [kkn-board-web (reactcrudpront)](https://github.com/KyunyeonKim/reactcrudpront)
+- 프론트엔드 레포: [kkn-board-web (reactcrudpront)](https://github.com/KyunyeonKim/kkn-board-web)
 - 작업 기록: [WORK_LOG.md](WORK_LOG.md)
 
 ## 기술 스택

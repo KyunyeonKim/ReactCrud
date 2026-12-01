@@ -1,7 +1,7 @@
 # kkn-board 작업 현황
 
 React(프론트) + Spring Boot(백엔드) 게시판 프로젝트를 Docker / Kubernetes / AWS EKS로 배포할 수 있게 세팅한 기록입니다.
-프론트 레포: [kkn-board-web](https://github.com/KyunyeonKim/reactcrudpront) · 백엔드 레포: [kkn-board-api](https://github.com/KyunyeonKim/ReactCrud)  
+프론트 레포: [kkn-board-web](https://github.com/KyunyeonKim/kkn-board-web) · 백엔드 레포: [kkn-board-api](https://github.com/KyunyeonKim/kkn-board-api)  
 (이름 규칙: 김규년 Kim Kyu-nyeon → `kkn`)
 
 마지막 업데이트: 2026-12-01
