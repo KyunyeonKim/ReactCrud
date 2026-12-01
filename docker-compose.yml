@@ -1,9 +1,9 @@
 # 백엔드 단독 실행: MySQL + Spring
-# 프론트(reactcrudpront)는 별도 compose로 띄우고, 둘은 kky-board-net 네트워크로 연결됩니다.
-name: kky-board-api
+# 프론트(reactcrudpront)는 별도 compose로 띄우고, 둘은 kkn-board-net 네트워크로 연결됩니다.
+name: kkn-board-api
 
 services:
-  kky-board-db:
+  kkn-board-db:
     image: mysql:8.0
     environment:
       # 값은 .env 파일에서 읽음 (.env.example 참고)
@@ -23,28 +23,28 @@ services:
       timeout: 5s
       retries: 30
 
-  kky-board-api:
+  kkn-board-api:
     build: .
-    image: kky-board-api:1.0
+    image: kkn-board-api:1.0
     environment:
       # application.properties 값을 환경변수로 덮어씀 (코드 수정 없음)
-      SPRING_DATASOURCE_URL: jdbc:mysql://kky-board-db:3306/${MYSQL_DATABASE:-boarddb}?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul
+      SPRING_DATASOURCE_URL: jdbc:mysql://kkn-board-db:3306/${MYSQL_DATABASE:-boarddb}?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
     depends_on:
-      kky-board-db:
+      kkn-board-db:
         condition: service_healthy
     ports:
       - "8080:8080"
     networks:
       default:
-      kky-board-net:
+      kkn-board-net:
         aliases:
-          - kky-board-api    # 프론트 nginx가 http://kky-board-api:8080 으로 찾음
+          - kkn-board-api    # 프론트 nginx가 http://kkn-board-api:8080 으로 찾음
 
 volumes:
   mysql-data:
 
 networks:
-  kky-board-net:
-    name: kky-board-net          # 프론트 compose가 external로 붙는 공유 네트워크
+  kkn-board-net:
+    name: kkn-board-net          # 프론트 compose가 external로 붙는 공유 네트워크

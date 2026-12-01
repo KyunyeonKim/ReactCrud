@@ -1,9 +1,9 @@
 # Docker / Kubernetes (백엔드)
 
 ## 구성
-- `Dockerfile` : Maven 빌드 → JRE 11 실행 이미지 (`kky-board-api:1.0`)
+- `Dockerfile` : Maven 빌드 → JRE 11 실행 이미지 (`kkn-board-api:1.0`)
 - `docker-compose.yml` : MySQL 8 + 백엔드. DB 접속정보는 `SPRING_DATASOURCE_*` 환경변수로 주입
-- `k8s/` : namespace `kky-board` / MySQL StatefulSet / 백엔드 Deployment + Service(`kky-board-api:8080`)
+- `k8s/` : namespace `kkn-board` / MySQL StatefulSet / 백엔드 Deployment + Service(`kkn-board-api:8080`)
 
 로컬에서 IDE로 실행할 땐 기존 `application.properties`(localhost:3306) 그대로 동작합니다.
 
@@ -25,13 +25,13 @@ MySQL은 호스트 3307 포트로 열려 있습니다. 계정·비밀번호는 `
 
 ## Kubernetes
 ```bash
-docker build -t kky-board-api:1.0 .
+docker build -t kkn-board-api:1.0 .
 # Docker Desktop k8s: 그대로 사용 가능
-# minikube:          minikube image load kky-board-api:1.0
-# 그 외 클러스터:     docker tag/push 후 k8s/20-kky-board-api.yaml의 image 수정
+# minikube:          minikube image load kkn-board-api:1.0
+# 그 외 클러스터:     docker tag/push 후 k8s/20-kkn-board-api.yaml의 image 수정
 
 kubectl apply -k k8s/
-kubectl -n kky-board get pods -w
+kubectl -n kkn-board get pods -w
 ```
 MySQL은 PVC(1Gi)를 쓰므로 클러스터에 기본 StorageClass가 있어야 합니다.
 DB 비밀번호는 `k8s/db-secret.env`(Git 제외)에서 Secret으로 생성됩니다.

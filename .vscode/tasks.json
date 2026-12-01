@@ -4,7 +4,7 @@
     {
       "label": "도커 DB만 띄우기",
       "type": "shell",
-      "command": "docker compose up -d --wait kky-board-db",
+      "command": "docker compose up -d --wait kkn-board-db",
       "problemMatcher": []
     },
     {
@@ -22,13 +22,13 @@
     {
       "label": "K8s: 백엔드 배포",
       "type": "shell",
-      "command": "docker build -t kky-board-api:1.0 . && kubectl apply -k k8s/",
+      "command": "docker build -t kkn-board-api:1.0 . && kubectl apply -k k8s/",
       "problemMatcher": []
     },
     {
       "label": "K8s: 상태 보기",
       "type": "shell",
-      "command": "kubectl -n kky-board get pods,svc",
+      "command": "kubectl -n kkn-board get pods,svc",
       "problemMatcher": []
     },
     {
@@ -52,7 +52,7 @@
     {
       "label": "EKS: 접속 주소 보기",
       "type": "shell",
-      "command": "kubectl -n kky-board get gateway kky-board-gateway -o jsonpath='{.status.addresses[0].value}'; echo",
+      "command": "kubectl -n kkn-board get gateway kkn-board-gateway -o jsonpath='{.status.addresses[0].value}'; echo",
       "problemMatcher": []
     }
   ]

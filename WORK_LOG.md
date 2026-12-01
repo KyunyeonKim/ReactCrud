@@ -1,7 +1,8 @@
-# kky-board 작업 현황
+# kkn-board 작업 현황
 
 React(프론트) + Spring Boot(백엔드) 게시판 프로젝트를 Docker / Kubernetes / AWS EKS로 배포할 수 있게 세팅한 기록입니다.
-프론트 레포: [reactcrudpront](https://github.com/KyunyeonKim/reactcrudpront) · 백엔드 레포: [ReactCrud](https://github.com/KyunyeonKim/ReactCrud)
+프론트 레포: [kkn-board-web](https://github.com/KyunyeonKim/reactcrudpront) · 백엔드 레포: [kkn-board-api](https://github.com/KyunyeonKim/ReactCrud)  
+(이름 규칙: 김규년 Kim Kyu-nyeon → `kkn`)
 
 마지막 업데이트: 2026-12-01
 
@@ -13,16 +14,16 @@ React(프론트) + Spring Boot(백엔드) 게시판 프로젝트를 Docker / Kub
 브라우저
    │
    ▼
-kky-board-web  (React 빌드 + nginx)     ← reactcrudpront
+kkn-board-web  (React 빌드 + nginx)     ← reactcrudpront
    │  /api/* 요청을 백엔드로 전달
    ▼
-kky-board-api  (Spring Boot :8080)       ← ReactCrud
+kkn-board-api  (Spring Boot :8080)       ← ReactCrud
    │
    ▼
-kky-board-db   (MySQL 8)                 ← ReactCrud
+kkn-board-db   (MySQL 8)                 ← ReactCrud
 ```
 
-- 두 레포는 서로 독립적으로 빌드·배포됩니다. 연결 고리는 이름(`kky-board-api`, `kky-board-db`)뿐입니다.
+- 두 레포는 서로 독립적으로 빌드·배포됩니다. 연결 고리는 이름(`kkn-board-api`, `kkn-board-db`)뿐입니다.
 - React는 API를 상대경로(`/api/...`)로 호출 → 개발 서버(proxy) / nginx / Gateway 어디서든 코드 수정 없이 동작합니다.
 - DB 접속 정보는 코드에 없고 환경변수·로컬 파일로 주입합니다.
 
@@ -62,7 +63,7 @@ cd ~/reactcrudpront && docker compose up -d --build   # 프론트
 끄기: 각 폴더에서 `docker compose down` (DB 데이터까지 지우려면 백엔드에서 `down -v`)
 
 ### VS Code
-`code ~/ReactCrud/kky-board.code-workspace` → F5 → "풀스택 실행"
+`code ~/ReactCrud/kkn-board.code-workspace` → F5 → "풀스택 실행"
 (처음 한 번 Tasks: Run Task → `npm install`)
 
 ### 로컬 Kubernetes / AWS EKS

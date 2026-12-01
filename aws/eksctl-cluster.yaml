@@ -2,7 +2,7 @@
 apiVersion: eksctl.io/v1alpha5
 kind: ClusterConfig
 metadata:
-  name: kky-board
+  name: kkn-board
   region: ap-northeast-2     # 서울
 autoModeConfig:
   enabled: true

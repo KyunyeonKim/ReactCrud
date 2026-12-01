@@ -7,13 +7,13 @@ resources:
   - httproute.yaml
   - targetgroupconfig.yaml
 images:
-  - name: kky-board-api
-    newName: REGISTRY/kky-board-api
+  - name: kkn-board-api
+    newName: REGISTRY/kkn-board-api
     newTag: "1.0"
 patches:
   - target:
       kind: Deployment
-      name: kky-board-api
+      name: kkn-board-api
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/imagePullPolicy

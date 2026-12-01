@@ -2,8 +2,8 @@
 apiVersion: gateway.k8s.aws/v1
 kind: LoadBalancerConfiguration
 metadata:
-  name: kky-board-lbconfig
-  namespace: kky-board
+  name: kkn-board-lbconfig
+  namespace: kkn-board
 spec:
   scheme: internet-facing
 ---
@@ -11,15 +11,15 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
-  name: kky-board-gateway
-  namespace: kky-board
+  name: kkn-board-gateway
+  namespace: kkn-board
 spec:
-  gatewayClassName: kky-board-alb
+  gatewayClassName: kkn-board-alb
   infrastructure:
     parametersRef:
       group: gateway.k8s.aws
       kind: LoadBalancerConfiguration
-      name: kky-board-lbconfig
+      name: kkn-board-lbconfig
   listeners:
     - name: http
       protocol: HTTP

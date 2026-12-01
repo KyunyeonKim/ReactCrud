@@ -1,9 +1,9 @@
-# kky-board-api
+# kkn-board-api
 
-kky-board 게시판의 **백엔드**입니다. Spring Boot + MySQL로 게시판 CRUD API를 제공하고,
+kkn-board 게시판의 **백엔드**입니다. Spring Boot + MySQL로 게시판 CRUD API를 제공하고,
 Docker / Kubernetes / AWS EKS로 배포할 수 있게 구성했습니다.
 
-- 프론트엔드 레포: [kky-board-web (reactcrudpront)](https://github.com/KyunyeonKim/reactcrudpront)
+- 프론트엔드 레포: [kkn-board-web (reactcrudpront)](https://github.com/KyunyeonKim/reactcrudpront)
 - 작업 기록: [WORK_LOG.md](WORK_LOG.md)
 
 ## 기술 스택
@@ -20,10 +20,10 @@ Docker / Kubernetes / AWS EKS로 배포할 수 있게 구성했습니다.
 
 ### 현재 (로컬 Docker Compose) — ✅ 동작 확인
 ```
-브라우저 → kky-board-web (React+nginx :3000)
+브라우저 → kkn-board-web (React+nginx :3000)
               │ /api/*
               ▼
-           kky-board-api (Spring :8080) → kky-board-db (MySQL :3307)
+           kkn-board-api (Spring :8080) → kkn-board-db (MySQL :3307)
 ```
 
 ### 목표 (AWS)
@@ -31,9 +31,9 @@ Docker / Kubernetes / AWS EKS로 배포할 수 있게 구성했습니다.
 인터넷
   │
   ▼
-ALB  ← Kubernetes Gateway API (kky-board-gateway)
-  ├─ /api/*  → kky-board-api  (Pod ×2)
-  └─ /*      → kky-board-web  (Pod ×2)
+ALB  ← Kubernetes Gateway API (kkn-board-gateway)
+  ├─ /api/*  → kkn-board-api  (Pod ×2)
+  └─ /*      → kkn-board-web  (Pod ×2)
                     │
                     ▼
                Amazon RDS (MySQL)        ← 지금은 클러스터 안 MySQL, 추후 RDS로 분리
@@ -49,14 +49,14 @@ ALB  ← Kubernetes Gateway API (kky-board-gateway)
 ├── .env.example              Compose용 비밀값 예시 (실제 .env는 Git 제외)
 ├── config/                   IDE 실행용 로컬 DB 계정 (예시만 커밋)
 ├── k8s/                      Kubernetes 매니페스트 (kustomize base)
-│   ├── 00-namespace.yaml       네임스페이스 kky-board
-│   ├── 10-kky-board-db.yaml    MySQL StatefulSet + PVC
-│   ├── 20-kky-board-api.yaml   API Deployment + Service
+│   ├── 00-namespace.yaml       네임스페이스 kkn-board
+│   ├── 10-kkn-board-db.yaml    MySQL StatefulSet + PVC
+│   ├── 20-kkn-board-api.yaml   API Deployment + Service
 │   ├── db-secret.env.example   DB Secret 예시 (실제 파일은 Git 제외)
 │   └── eks/                    EKS 오버레이: ECR 이미지, /api HTTPRoute, 배포 스크립트
 ├── aws/                      공용 인프라: EKS 클러스터, GatewayClass/Gateway, 생성·삭제 스크립트
 ├── .vscode/                  VS Code 실행/디버그·태스크
-├── kky-board.code-workspace  프론트·백엔드를 한 창에서 여는 워크스페이스
+├── kkn-board.code-workspace  프론트·백엔드를 한 창에서 여는 워크스페이스
 ├── DOCKER_K8S.md             Docker / K8s 실행 상세
 └── WORK_LOG.md               작업 현황·트러블슈팅·TODO
 ```
@@ -72,7 +72,7 @@ cp k8s/db-secret.env.example k8s/db-secret.env
 docker compose up -d --build
 curl http://localhost:8080/api/board
 
-# 3) 프론트는 kky-board-web 레포에서 docker compose up -d --build → http://localhost:3000
+# 3) 프론트는 kkn-board-web 레포에서 docker compose up -d --build → http://localhost:3000
 ```
 
 ## API

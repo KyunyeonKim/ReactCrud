@@ -5,17 +5,17 @@
 인터넷
   │
   ▼
-ALB (Gateway: kky-board-gateway)          ← aws/platform/  (공용 인프라)
-  ├─ /api/*  → kky-board-api (Spring)      ← ReactCrud/k8s/eks/httproute.yaml
-  └─ /*      → kky-board-web (React)       ← reactcrudpront/k8s/eks/httproute.yaml
+ALB (Gateway: kkn-board-gateway)          ← aws/platform/  (공용 인프라)
+  ├─ /api/*  → kkn-board-api (Spring)      ← ReactCrud/k8s/eks/httproute.yaml
+  └─ /*      → kkn-board-web (React)       ← reactcrudpront/k8s/eks/httproute.yaml
                      │
                      ▼
-               kky-board-db (MySQL, EBS gp3 디스크)
+               kkn-board-db (MySQL, EBS gp3 디스크)
 ```
 - **GatewayClass / Gateway**: "ALB 하나를 입구로 만든다" — 인프라 담당(이 폴더)
 - **HTTPRoute**: "이 경로는 내 서비스로" — 각 앱 레포가 자기 것만 관리
 - **EKS Auto Mode**: 노드, ALB(Gateway API), EBS 디스크를 AWS가 관리 → 별도 컨트롤러 설치 없음
-- 이미지는 ECR(`kky-board-api`, `kky-board-web`)에 올라갑니다.
+- 이미지는 ECR(`kkn-board-api`, `kkn-board-web`)에 올라갑니다.
 
 ## 준비물
 - AWS CLI (`aws configure`로 로그인), `eksctl`, `kubectl`, Docker Desktop
@@ -29,7 +29,7 @@ cd ~/reactcrudpront && ./k8s/eks/deploy.sh       # 마지막에 http://...elb.am
 ```
 ALB가 실제로 생성돼 주소가 응답하기까지 몇 분 더 걸릴 수 있습니다.
 ```bash
-kubectl -n kky-board get gateway,httproute,pods
+kubectl -n kkn-board get gateway,httproute,pods
 ```
 
 ## 비용 (켜져 있는 동안 계속 발생)

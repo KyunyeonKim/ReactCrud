@@ -3,12 +3,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - 00-namespace.yaml
-  - 10-kky-board-db.yaml
-  - 20-kky-board-api.yaml
+  - 10-kkn-board-db.yaml
+  - 20-kkn-board-api.yaml
 # DB 비밀번호는 Git에 없는 db-secret.env 에서 Secret으로 생성
 secretGenerator:
-  - name: kky-board-db-secret
-    namespace: kky-board
+  - name: kkn-board-db-secret
+    namespace: kkn-board
     envs:
       - db-secret.env
     options:

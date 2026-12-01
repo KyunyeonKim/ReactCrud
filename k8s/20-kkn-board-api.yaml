@@ -1,50 +1,50 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: kky-board-api-config
-  namespace: kky-board
+  name: kkn-board-api-config
+  namespace: kkn-board
 data:
-  SPRING_DATASOURCE_URL: jdbc:mysql://kky-board-db:3306/boarddb?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul
+  SPRING_DATASOURCE_URL: jdbc:mysql://kkn-board-db:3306/boarddb?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: kky-board-api
-  namespace: kky-board
+  name: kkn-board-api
+  namespace: kkn-board
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: kky-board-api
+      app: kkn-board-api
   template:
     metadata:
       labels:
-        app: kky-board-api
+        app: kkn-board-api
     spec:
       initContainers:
         # MySQL이 뜰 때까지 대기 (안 그러면 Spring이 기동 실패 후 재시작 반복)
         - name: wait-for-db
           image: busybox:1.36
-          command: ["sh", "-c", "until nc -z kky-board-db 3306; do echo waiting for kky-board-db; sleep 2; done"]
+          command: ["sh", "-c", "until nc -z kkn-board-db 3306; do echo waiting for kkn-board-db; sleep 2; done"]
       containers:
-        - name: kky-board-api
-          image: kky-board-api:1.0           # 원격 클러스터면 <dockerhub-id>/kky-board-api:1.0 으로 변경
+        - name: kkn-board-api
+          image: kkn-board-api:1.0           # 원격 클러스터면 <dockerhub-id>/kkn-board-api:1.0 으로 변경
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           envFrom:
             - configMapRef:
-                name: kky-board-api-config
+                name: kkn-board-api-config
           env:
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: kky-board-db-secret
+                  name: kkn-board-db-secret
                   key: MYSQL_USER
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: kky-board-db-secret
+                  name: kkn-board-db-secret
                   key: MYSQL_PASSWORD
           readinessProbe:
             tcpSocket:
@@ -66,11 +66,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: kky-board-api            # 프론트 nginx가 http://kky-board-api:8080 으로 프록시
-  namespace: kky-board
+  name: kkn-board-api            # 프론트 nginx가 http://kkn-board-api:8080 으로 프록시
+  namespace: kkn-board
 spec:
   selector:
-    app: kky-board-api
+    app: kkn-board-api
   ports:
     - port: 8080
       targetPort: 8080
