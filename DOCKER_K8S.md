@@ -17,13 +17,13 @@ cp k8s/db-secret.env.example k8s/db-secret.env         # 쿠버네티스
 
 ## Docker Compose
 ```bash
-docker compose up -d --build        # 백엔드 먼저
+docker compose up -d --build        # Spring + DB (화면은 프론트 레포에서 npm start)
 curl http://localhost:8080/api/board
 docker compose down                 # 데이터까지 지우려면 down -v
 ```
 MySQL은 호스트 3307 포트로 열려 있습니다. 계정·비밀번호는 `.env` 파일에 있습니다.
 
-## Kubernetes
+## Kubernetes (백엔드만, 화면은 npm start)
 ```bash
 docker build -t kkn-board-api:1.0 .
 # Docker Desktop k8s: 그대로 사용 가능
@@ -32,16 +32,15 @@ docker build -t kkn-board-api:1.0 .
 
 kubectl apply -k k8s/
 kubectl -n kkn-board get pods -w
+kubectl -n kkn-board port-forward svc/kkn-board-api 8080:8080   # 프론트 npm start 가 여기로 proxy
 ```
 MySQL은 PVC(1Gi)를 쓰므로 클러스터에 기본 StorageClass가 있어야 합니다.
 DB 비밀번호는 `k8s/db-secret.env`(Git 제외)에서 Secret으로 생성됩니다.
 
-## AWS EKS + Gateway API
-클러스터·Gateway 같은 공용 인프라는 `aws/`, 백엔드 라우트는 `k8s/eks/`에 있습니다.
-자세한 구조와 비용은 `aws/README.md`를 보세요.
+## AWS
+API는 EKS + Gateway API(ALB), 화면은 프론트 레포의 S3 + CloudFront입니다. 자세한 내용은 `aws/README.md`.
 ```bash
-./aws/create-cluster.sh      # 클러스터 + Gateway(ALB) 생성 (요금 발생 시작)
+./aws/create-cluster.sh      # 클러스터 + Gateway(ALB)
 ./k8s/eks/deploy.sh          # 백엔드 ECR 푸시 + 배포
-# → 프론트 레포에서 ./k8s/eks/deploy.sh
-./aws/delete-cluster.sh      # 다 쓰고 나면 꼭 삭제
+# → 프론트 레포: ./aws/create-frontend.sh → ./aws/deploy.sh
 ```
