@@ -21,4 +21,4 @@ kubectl wait --for=condition=Accepted gatewayclass/kkn-board-alb --timeout=180s
 echo "▶ 4/4 Gateway(ALB) 생성"
 kubectl apply -f platform/30-gateway.yaml
 
-echo "✅ 완료. 이제 각 레포에서 k8s/eks/deploy.sh 를 실행하세요 (백엔드 먼저)."
+echo "✅ 완료. 다음: ./k8s/eks/deploy.sh (백엔드) → 프론트 레포 ./aws/create-frontend.sh, ./aws/deploy.sh"

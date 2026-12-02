@@ -1,4 +1,4 @@
-# Gateway(ALB)로 들어온 /api/* 요청 → Spring
+# CloudFront /api/* → ALB(Gateway) → 이 HTTPRoute → Spring
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

@@ -9,7 +9,7 @@
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-kustomize-326CE5?logo=kubernetes&logoColor=white)
-![AWS](https://img.shields.io/badge/AWS-EKS_+_Gateway_API-FF9900?logo=amazonwebservices&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-EKS_·_Gateway_API_·_CloudFront-FF9900?logo=amazonwebservices&logoColor=white)
 
 [프론트 레포 kkn-board-web](https://github.com/KyunyeonKim/kkn-board-web) · [작업 기록 WORK_LOG](WORK_LOG.md)
 
@@ -31,141 +31,142 @@
 
 ```mermaid
 flowchart LR
-    U(["🌐 사용자"]) --> GW["🚪 입구<br/>nginx 또는 ALB Gateway"]
-    GW -- "/ 화면" --> WEB["⚛️ kkn-board-web<br/>React"]
-    GW -- "/api/*" --> API["🍃 kkn-board-api<br/>Spring Boot"]
+    U(["🌐 사용자"]) --> IN["🚪 입구<br/>로컬: npm start 개발 서버<br/>AWS: CloudFront"]
+    IN -- "/ 화면" --> WEB["⚛️ React 빌드 파일<br/>로컬: 개발 서버 · AWS: S3"]
+    IN -- "/api/*" --> API["🍃 kkn-board-api<br/>Spring Boot"]
     API --> DB[("🐬 kkn-board-db<br/>MySQL")]
 
     classDef web fill:#E6F1FB,stroke:#185FA5,color:#0C447C
     classDef api fill:#E1F5EE,stroke:#0F6E56,color:#085041
     classDef db fill:#FAEEDA,stroke:#854F0B,color:#633806
-    classDef edge fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
+    classDef aws fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
+    classDef secret fill:#FCEBEB,stroke:#A32D2D,color:#791F1F
     class WEB web
     class API api
     class DB db
-    class GW,U edge
+    class IN,U aws
 ```
 
-| 실행 환경 | `/api` 를 백엔드로 넘기는 것 | 상태 |
-|---|---|---|
-| 💻 VS Code 개발 | `npm start` 의 proxy | ⚙️ 설정 완료 |
-| 🐳 Docker Compose | nginx (`BACKEND_URL`) | ✅ **동작 확인** |
-| ☸️ 로컬 Kubernetes | nginx | 📝 파일만 작성 |
-| ☁️ AWS EKS | ALB (Kubernetes Gateway API) | 📝 파일만 작성 |
+| 실행 환경 | 화면 | `/api` 를 Spring으로 넘기는 것 | 상태 |
+|---|---|---|---|
+| 💻 로컬 개발 | `npm start` 개발 서버 | 개발 서버 proxy → `localhost:8080` | ✅ Spring·DB는 Docker로 확인 |
+| ☸️ 로컬 Kubernetes | `npm start` 개발 서버 | proxy → `kubectl port-forward` 8080 | 📝 파일만 작성 |
+| ☁️ AWS | **S3 + CloudFront** | CloudFront → **ALB (Kubernetes Gateway API)** | 📝 파일만 작성 |
 
-> 💡 React는 API를 상대경로(`/api`)로 부르고, DB 정보는 환경변수로 주입합니다. → **환경이 바뀌어도 코드는 그대로**
+> 💡 **nginx를 쓰지 않습니다.** 화면 파일은 개발 서버(로컬) 또는 S3(AWS)가 내려주고, 경로 나누기는 개발 서버 proxy(로컬) 또는 CloudFront + Gateway(AWS)가 합니다.
+> React는 API를 상대경로(`/api`)로 부르고 DB 정보는 환경변수로 주입 → **환경이 바뀌어도 코드는 그대로**
 
 ---
 
 ## 🏗️ 환경별 구조
 
-### 🐳 로컬 Docker Compose ✅
+### 💻 로컬 개발 ✅
 
 ```mermaid
 flowchart LR
-    U(["💻 내 맥"])
-
-    subgraph FRONT["프론트 레포 compose"]
-        WEB["⚛️ kkn-board-web<br/>nginx · :3000"]
-    end
-
-    subgraph BACK["백엔드 레포 compose"]
-        API["🍃 kkn-board-api<br/>Spring · :8080"]
-        DB[("🐬 kkn-board-db<br/>MySQL · :3307")]
-    end
-
-    ENV{{"🔒 .env<br/>비밀번호"}}
-
-    U -- "localhost:3000" --> WEB
-    WEB -- "kkn-board-net" --> API
-    API --> DB
-    ENV -.-> API
+    U(["💻 localhost:3000"]) --> DEV["⚛️ npm start<br/>React 개발 서버<br/>kkn-board-web 레포"]
+    DEV -- "proxy /api" --> API["🍃 kkn-board-api<br/>Spring · :8080"]
+    API --> DB[("🐬 kkn-board-db<br/>MySQL · :3307")]
+    ENV{"🔒 .env<br/>비밀번호"} -.-> API
     ENV -.-> DB
+
+    subgraph DC["🐳 이 레포 docker compose"]
+        API
+        DB
+    end
 
     classDef web fill:#E6F1FB,stroke:#185FA5,color:#0C447C
     classDef api fill:#E1F5EE,stroke:#0F6E56,color:#085041
     classDef db fill:#FAEEDA,stroke:#854F0B,color:#633806
+    classDef aws fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
     classDef secret fill:#FCEBEB,stroke:#A32D2D,color:#791F1F
-    class WEB web
+    class DEV web
     class API api
     class DB db
     class ENV secret
+    class U aws
 ```
 
-| 컨테이너 | 이미지 | 접속 |
+| 구성 | 실행 | 접속 |
 |---|---|---|
-| ⚛️ kkn-board-web | Node 20 빌드 → nginx 1.27 | http://localhost:3000 |
-| 🍃 kkn-board-api | Maven 빌드 → JRE 11 | http://localhost:8080 |
-| 🐬 kkn-board-db | mysql:8.0 | localhost:3307 |
+| ⚛️ React 개발 서버 | 프론트 레포에서 `npm start` | http://localhost:3000 |
+| 🍃 kkn-board-api | 이 레포 `docker compose up -d --build` | http://localhost:8080 |
+| 🐬 kkn-board-db | 위와 같이 실행됨 | localhost:3307 |
 
 ### ☸️ 로컬 Kubernetes 📝
 
 ```mermaid
 flowchart LR
-    U(["💻 localhost:30080"])
+    DEV(["⚛️ npm start<br/>localhost:3000"]) -- "proxy /api" --> PF["kubectl port-forward<br/>localhost:8080"]
 
     subgraph NS["namespace: kkn-board"]
-        WEB["⚛️ kkn-board-web<br/>Pod ×2 · NodePort"]
         API["🍃 kkn-board-api<br/>Pod ×2"]
         DB[("🐬 kkn-board-db<br/>StatefulSet · PVC 1Gi")]
-        SEC{{"🔒 Secret<br/>kkn-board-db-secret"}}
+        SEC{"🔒 Secret<br/>kkn-board-db-secret"}
     end
 
-    U --> WEB -- "/api" --> API --> DB
+    PF --> API --> DB
     SEC -.-> API
     SEC -.-> DB
 
     classDef web fill:#E6F1FB,stroke:#185FA5,color:#0C447C
     classDef api fill:#E1F5EE,stroke:#0F6E56,color:#085041
     classDef db fill:#FAEEDA,stroke:#854F0B,color:#633806
+    classDef aws fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
     classDef secret fill:#FCEBEB,stroke:#A32D2D,color:#791F1F
-    class WEB web
+    class DEV web
     class API api
     class DB db
     class SEC secret
+    class PF aws
 ```
 
-`kubectl apply -k k8s/` (백엔드 → 프론트 순서)
+```bash
+kubectl apply -k k8s/
+kubectl -n kkn-board port-forward svc/kkn-board-api 8080:8080   # 그다음 프론트에서 npm start
+```
 
-### ☁️ AWS EKS + Kubernetes Gateway API 📝 — 목표 구조
+### ☁️ AWS — CloudFront + S3 + EKS Gateway API 📝
 
 ```mermaid
 flowchart LR
-    NET(["🌐 인터넷"]) --> ALB["🚪 ALB<br/>Gateway: kkn-board-gateway"]
+    NET(["🌐 인터넷"]) --> CF["🌍 CloudFront<br/>https://xxxx.cloudfront.net"]
+    CF -- "/*" --> S3[("🪣 S3<br/>React 빌드 파일")]
+    CF -- "/api/*" --> ALB["🚪 ALB<br/>Gateway: kkn-board-gateway"]
 
     subgraph EKS["☁️ EKS Auto Mode · 서울 리전"]
-        WEB["⚛️ kkn-board-web<br/>Pod ×2"]
         API["🍃 kkn-board-api<br/>Pod ×2"]
         DB[("🐬 kkn-board-db<br/>MySQL")]
     end
 
-    ALB -- "HTTPRoute /" --> WEB
     ALB -- "HTTPRoute /api" --> API
     API --> DB
     DB --- EBS[("💾 EBS gp3")]
     MAC(["💻 deploy.sh"]) -- "push" --> ECR[("📦 ECR")]
-    ECR -. "pull" .-> WEB
     ECR -. "pull" .-> API
 
     classDef web fill:#E6F1FB,stroke:#185FA5,color:#0C447C
     classDef api fill:#E1F5EE,stroke:#0F6E56,color:#085041
     classDef db fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef aws fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
-    class WEB web
+    classDef secret fill:#FCEBEB,stroke:#A32D2D,color:#791F1F
+    class S3 web
     class API api
     class DB db
-    class ALB,EBS,ECR,NET,MAC aws
+    class CF,ALB,EBS,ECR,NET,MAC aws
 ```
 
-**Gateway API 역할 분리**
+**누가 무엇을 관리하나**
 
 | 리소스 | 위치 | 담당 |
 |---|---|---|
-| EKS 클러스터 · GatewayClass · Gateway(ALB) | `aws/` | 🏢 공용 인프라 |
-| HTTPRoute `/api` | `k8s/eks/` (이 레포) | 🍃 백엔드 |
-| HTTPRoute `/` | `kkn-board-web/k8s/eks/` | ⚛️ 프론트 |
+| EKS 클러스터 · GatewayClass · Gateway(ALB) | `aws/` (이 레포) | 🏢 공용 인프라 |
+| HTTPRoute `/api` → Spring | `k8s/eks/` (이 레포) | 🍃 백엔드 |
+| S3 · CloudFront (`/*` → S3, `/api/*` → ALB) | `kkn-board-web/aws/` | ⚛️ 프론트 |
 
-> ⚠️ EKS는 켜져 있는 동안 요금이 나옵니다. 다 쓰면 `aws/delete-cluster.sh`
+**순서:** `aws/create-cluster.sh` → `k8s/eks/deploy.sh` → 프론트 `aws/create-frontend.sh` → 프론트 `aws/deploy.sh`
+
+> ⚠️ EKS · CloudFront는 켜져 있는 동안 요금이 나옵니다. 다 쓰면 프론트 `aws/delete-frontend.sh` → `aws/delete-cluster.sh`
 
 ---
 
@@ -178,13 +179,15 @@ flowchart LR
 ```mermaid
 flowchart LR
     DC["docker-compose.yml"] --> DF["Dockerfile"] --> SRC["src/ · pom.xml"] --> AP["application.properties"]
+    SRC --> WC["config/WebConfig.java<br/>CORS 허용 주소"]
+    WC --> AP
     DC --> ENV{{".env 🔒"}}
     AP -. "IDE 실행 시" .-> CFG{{"config/application.properties 🔒"}}
 
     classDef secret fill:#FCEBEB,stroke:#A32D2D,color:#791F1F
     classDef file fill:#E1F5EE,stroke:#0F6E56,color:#085041
     class ENV,CFG secret
-    class DC,DF,SRC,AP file
+    class DC,DF,SRC,AP,WC file
 ```
 
 ### ② 쿠버네티스
@@ -214,10 +217,11 @@ flowchart LR
     CC --> SC["10-storageclass.yaml<br/>EBS 디스크"]
     CC --> GC["20-gatewayclass.yaml<br/>ALB 컨트롤러"]
     CC --> GW["30-gateway.yaml<br/>ALB 입구"]
-    HR["k8s/eks/httproute.yaml<br/>(백엔드 · 프론트)"] -. "parentRef" .-> GW
+    HR["k8s/eks/httproute.yaml<br/>/api 라우트"] -. "parentRef" .-> GW
+    CFY["프론트 레포<br/>aws/cloudfront.yaml"] -. "/api/* 를 ALB로" .-> GW
 
     classDef aws fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
-    class CC,EC,SC,GC,GW,HR aws
+    class CC,EC,SC,GC,GW,HR,CFY aws
 ```
 
 <details>
@@ -226,9 +230,10 @@ flowchart LR
 | 파일 | 책임 | 언제 |
 |---|---|---|
 | `Dockerfile` | Spring 코드를 `kkn-board-api` 이미지로 빌드 | Compose · K8s · EKS |
-| `docker-compose.yml` | API + MySQL, 포트 8080/3307, 공유 네트워크 `kkn-board-net` | 로컬 Docker |
+| `docker-compose.yml` | API + MySQL 컨테이너, 포트 8080/3307 | 로컬 |
 | `.env` · `.env.example` | Compose · VS Code용 DB 비밀번호 / 예시 | 로컬 |
-| `application.properties` | 기본 설정 (계정은 비워 두고 환경변수로 주입) | 항상 |
+| `application.properties` | 기본 설정 (계정은 비워 두고 환경변수로 주입), CORS 허용 주소 | 항상 |
+| `config/WebConfig.java` | `/api/**` CORS 허용: `localhost:3000`, `*.cloudfront.net` (`CORS_ALLOWED_ORIGINS`로 변경) | 항상 |
 | `config/application.properties` | IDE에서 로컬 MySQL 접속 계정 | VS Code · IntelliJ |
 | `k8s/kustomization.yaml` | namespace + DB + API + Secret 묶음 | 로컬 K8s |
 | `k8s/10-kkn-board-db.yaml` | MySQL StatefulSet · headless Service · PVC | K8s · EKS |
@@ -239,9 +244,9 @@ flowchart LR
 | `k8s/eks/targetgroupconfig.yaml` | ALB → Pod IP 직접 전달, 헬스체크 `/api/board` | EKS |
 | `k8s/eks/deploy.sh` | 빌드 → ECR 푸시 → EKS 적용 | EKS |
 | `aws/eksctl-cluster.yaml` | EKS Auto Mode 클러스터 `kkn-board` | EKS 생성 |
-| `aws/platform/30-gateway.yaml` | 인터넷용 ALB + HTTP:80 (모든 HTTPRoute가 붙음) | EKS 생성 |
+| `aws/platform/30-gateway.yaml` | 인터넷용 ALB + HTTP:80 (CloudFront의 `/api/*`가 여기로 옴) | EKS 생성 |
 | `aws/create-cluster.sh` · `delete-cluster.sh` | 클러스터 + Gateway 생성 / 전부 삭제 | EKS |
-| `kkn-board.code-workspace` · `.vscode/` | 두 레포 한 창 열기 · F5 실행 · 태스크 버튼 | 개발 |
+| `kkn-board.code-workspace` · `.vscode/` | 두 레포 한 창 열기 · F5로 Spring + `npm start` 동시 실행 · 태스크 버튼 | 개발 |
 
 </details>
 
@@ -261,7 +266,7 @@ cp k8s/db-secret.env.example k8s/db-secret.env
 docker compose up -d --build
 curl http://localhost:8080/api/board
 
-# 3) 프론트(kkn-board-web)에서 docker compose up -d --build → http://localhost:3000
+# 3) 프론트(kkn-board-web)에서 npm install && npm start → http://localhost:3000
 ```
 
 ---
@@ -281,11 +286,12 @@ curl http://localhost:8080/api/board
 ## 🗺️ 세팅 계획
 
 - [x] **1단계** Docker / Compose로 로컬 실행 (프론트 · 백엔드 · DB 분리)
+- [x] **1-1단계** nginx 제거: 로컬은 개발 서버 proxy, AWS는 S3 + CloudFront + Gateway API
 - [x] **2단계** 비밀값 분리 (`.env`, `*.example`) · VS Code 개발 환경
 - [ ] **3단계** 로컬 Kubernetes(Docker Desktop)에 배포해 매니페스트 검증
 - [ ] **4단계** 앱 정리: Actuator 헬스체크 · 게시판 타입/생성일 버그 수정
 - [ ] **5단계** CI: GitHub Actions 빌드 · 테스트 → ECR 푸시 (커밋 해시 태그)
-- [ ] **6단계** AWS EKS Auto Mode + Gateway API 배포 *(파일 작성 완료)*
+- [ ] **6단계** AWS 배포: EKS Auto Mode + Gateway API(API) · S3 + CloudFront(화면) *(파일 작성 완료)*
 - [ ] **7단계** 운영 수준: RDS 분리 · Secrets Manager · 도메인 + HTTPS · ArgoCD
 
 **설계 원칙**
@@ -293,3 +299,4 @@ curl http://localhost:8080/api/board
 - 🔁 같은 코드가 모든 환경에서 동작 (상대경로 API · 환경변수 설정)
 - 🔒 비밀번호는 Git에 넣지 않음
 - 🏢 공용 인프라(Gateway · 클러스터)와 앱 라우트(HTTPRoute) 분리
+- 🪶 화면은 정적 파일로만 배포 (서버 없음: S3 + CloudFront), 경로 나누기는 CloudFront · Gateway가 담당

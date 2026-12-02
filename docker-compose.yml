@@ -1,5 +1,5 @@
-# 백엔드 단독 실행: MySQL + Spring
-# 프론트(reactcrudpront)는 별도 compose로 띄우고, 둘은 kkn-board-net 네트워크로 연결됩니다.
+# 로컬 실행: MySQL + Spring
+# 프론트는 kkn-board-web 레포에서 npm start (개발 서버가 /api 를 localhost:8080 으로 넘김)
 name: kkn-board-api
 
 services:
@@ -36,15 +36,7 @@ services:
         condition: service_healthy
     ports:
       - "8080:8080"
-    networks:
-      default:
-      kkn-board-net:
-        aliases:
-          - kkn-board-api    # 프론트 nginx가 http://kkn-board-api:8080 으로 찾음
 
 volumes:
   mysql-data:
 
-networks:
-  kkn-board-net:
-    name: kkn-board-net          # 프론트 compose가 external로 붙는 공유 네트워크

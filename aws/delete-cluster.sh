@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 CLUSTER=kkn-board
 REGION=ap-northeast-2
 
+echo "※ 프론트(CloudFront+S3)는 프론트 레포의 ./aws/delete-frontend.sh 로 따로 삭제하세요."
 echo "▶ 1/3 라우트·Gateway 삭제 (ALB 제거)"
 kubectl -n kkn-board delete httproute --all --ignore-not-found
 kubectl delete -f platform/30-gateway.yaml --ignore-not-found
@@ -15,4 +16,4 @@ eksctl delete cluster --name "$CLUSTER" --region "$REGION" --wait
 
 echo "✅ 삭제 완료. ECR 이미지 저장소는 남아 있으니 필요하면 지우세요:"
 echo "   aws ecr delete-repository --repository-name kkn-board-api --force --region $REGION"
-echo "   aws ecr delete-repository --repository-name kkn-board-web --force --region $REGION"
+echo "   (프론트는 ECR을 쓰지 않습니다 - S3 + CloudFront)"

@@ -5,17 +5,19 @@
 인터넷
   │
   ▼
-ALB (Gateway: kkn-board-gateway)          ← aws/platform/  (공용 인프라)
-  ├─ /api/*  → kkn-board-api (Spring)      ← ReactCrud/k8s/eks/httproute.yaml
-  └─ /*      → kkn-board-web (React)       ← reactcrudpront/k8s/eks/httproute.yaml
-                     │
-                     ▼
-               kkn-board-db (MySQL, EBS gp3 디스크)
+CloudFront (프론트 레포 aws/cloudfront.yaml)
+  ├─ /*      → S3 (React 빌드 파일)
+  └─ /api/*  → ALB (Gateway: kkn-board-gateway)         ← aws/platform/  (이 폴더)
+                 └─ HTTPRoute /api → kkn-board-api Pod  ← k8s/eks/httproute.yaml
+                                        │
+                                        ▼
+                                  kkn-board-db (MySQL, EBS gp3)
 ```
-- **GatewayClass / Gateway**: "ALB 하나를 입구로 만든다" — 인프라 담당(이 폴더)
-- **HTTPRoute**: "이 경로는 내 서비스로" — 각 앱 레포가 자기 것만 관리
-- **EKS Auto Mode**: 노드, ALB(Gateway API), EBS 디스크를 AWS가 관리 → 별도 컨트롤러 설치 없음
-- 이미지는 ECR(`kkn-board-api`, `kkn-board-web`)에 올라갑니다.
+- **nginx·프론트 Pod 없음**: 화면은 S3 정적 파일, 경로 나누기는 CloudFront와 Gateway가 담당
+- **GatewayClass / Gateway**: ALB 하나를 API 입구로 — 인프라 담당(이 폴더)
+- **HTTPRoute**: `/api` → Spring — 백엔드 레포 `k8s/eks/`
+- **EKS Auto Mode**: 노드, ALB(Gateway API), EBS 디스크를 AWS가 관리
+- 백엔드 이미지는 ECR(`kkn-board-api`), 프론트는 S3
 
 ## 준비물
 - AWS CLI (`aws configure`로 로그인), `eksctl`, `kubectl`, Docker Desktop
@@ -25,7 +27,8 @@ ALB (Gateway: kkn-board-gateway)          ← aws/platform/  (공용 인프라)
 ```bash
 cd ~/ReactCrud      && ./aws/create-cluster.sh   # 15~20분
 cd ~/ReactCrud      && ./k8s/eks/deploy.sh
-cd ~/reactcrudpront && ./k8s/eks/deploy.sh       # 마지막에 http://...elb.amazonaws.com 주소 출력
+cd ~/reactcrudpront && ./aws/create-frontend.sh  # S3 + CloudFront (5~15분)
+cd ~/reactcrudpront && ./aws/deploy.sh           # 빌드 → S3 업로드, 마지막에 https://...cloudfront.net 주소 출력
 ```
 ALB가 실제로 생성돼 주소가 응답하기까지 몇 분 더 걸릴 수 있습니다.
 ```bash
@@ -34,9 +37,9 @@ kubectl -n kkn-board get gateway,httproute,pods
 
 ## 비용 (켜져 있는 동안 계속 발생)
 - EKS 클러스터 기본 요금 + Auto Mode 관리 요금 + EC2 노드
-- ALB 1개, EBS 디스크 1Gi, ECR 저장 용량
-공부용이면 **다 본 뒤 바로 `./aws/delete-cluster.sh`** 로 지우세요.
+- ALB 1개, EBS 디스크 1Gi, ECR 저장 용량, CloudFront·S3(사용량만큼)
+공부용이면 **다 본 뒤 바로** 프론트 `./aws/delete-frontend.sh` → `./aws/delete-cluster.sh` 로 지우세요.
 
 ## 참고
 - DB는 클러스터 안 MySQL(StatefulSet)입니다. 실서비스라면 Amazon RDS로 빼는 게 일반적입니다.
-- HTTP(80)만 열려 있습니다. HTTPS는 도메인 + ACM 인증서를 만든 뒤 Gateway에 443 리스너를 추가하면 됩니다.
+- 사용자 ↔ CloudFront 구간은 HTTPS입니다. CloudFront ↔ ALB 구간은 HTTP(80)이며, 도메인 + ACM 인증서를 붙이면 HTTPS로 바꿀 수 있습니다.
