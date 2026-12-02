@@ -32,27 +32,33 @@
       "problemMatcher": []
     },
     {
-      "label": "EKS: 백엔드 배포 (ECR 푸시 + 적용)",
+      "label": "인프라: terraform plan (변경 미리보기)",
       "type": "shell",
-      "command": "./k8s/eks/deploy.sh",
+      "command": "terraform -chdir=infra/terraform init -upgrade && terraform -chdir=infra/terraform plan",
       "problemMatcher": []
     },
     {
-      "label": "EKS: 클러스터 + Gateway 생성 (요금 발생)",
+      "label": "인프라: terraform apply (요금 발생)",
       "type": "shell",
-      "command": "./aws/create-cluster.sh",
+      "command": "terraform -chdir=infra/terraform apply",
       "problemMatcher": []
     },
     {
-      "label": "EKS: 전부 삭제 (요금 중지)",
+      "label": "인프라: bootstrap (Gateway·ArgoCD·CloudFront 연결)",
       "type": "shell",
-      "command": "./aws/delete-cluster.sh",
+      "command": "./infra/scripts/bootstrap.sh",
       "problemMatcher": []
     },
     {
-      "label": "EKS: 접속 주소 보기",
+      "label": "운영: ArgoCD 화면 열기 (localhost:8443)",
       "type": "shell",
-      "command": "kubectl -n kkn-board get gateway kkn-board-gateway -o jsonpath='{.status.addresses[0].value}'; echo",
+      "command": "kubectl -n argocd port-forward svc/argocd-server 8443:443",
+      "problemMatcher": []
+    },
+    {
+      "label": "운영: Pod 상태",
+      "type": "shell",
+      "command": "kubectl -n kkn-board get pods,hpa,externalsecret",
       "problemMatcher": []
     }
   ]

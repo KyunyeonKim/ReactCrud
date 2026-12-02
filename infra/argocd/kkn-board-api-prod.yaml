@@ -1,0 +1,28 @@
+# ArgoCD: GitHub의 k8s/prod 폴더 상태 = 클러스터 상태 (GitOps)
+# main에 커밋되면 자동 반영, 클러스터에서 누가 손으로 바꾸면 Git 상태로 되돌림
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kkn-board-api-prod
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/KyunyeonKim/kkn-board-api.git
+    targetRevision: main
+    path: k8s/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kkn-board
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

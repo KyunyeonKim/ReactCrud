@@ -1,0 +1,18 @@
+# 운영(prod) 매니페스트 — ArgoCD가 이 폴더를 바라보고 자동 배포합니다.
+# DB는 Amazon RDS, 비밀번호는 AWS Secrets Manager → External Secrets → K8s Secret.
+# 이미지 태그는 GitHub Actions(cd.yml)가 커밋 해시로 자동 갱신합니다. 직접 수정하지 마세요.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kkn-board
+resources:
+  - namespace.yaml
+  - external-secret.yaml
+  - api.yaml
+  - pdb.yaml
+  - hpa.yaml
+  - httproute.yaml
+  - targetgroupconfig.yaml
+images:
+  - name: kkn-board-api
+    newName: REGISTRY/kkn-board-api
+    newTag: "initial"

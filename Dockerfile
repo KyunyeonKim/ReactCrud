@@ -11,5 +11,8 @@ RUN mvn -B -q package -DskipTests
 FROM eclipse-temurin:11-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
+# root가 아닌 사용자로 실행 (운영 보안)
+RUN useradd --uid 1000 --no-create-home app
+USER 1000
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
