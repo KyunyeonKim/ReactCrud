@@ -1,0 +1,59 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "도커 DB만 띄우기",
+      "type": "shell",
+      "command": "docker compose up -d --wait kkn-board-db",
+      "problemMatcher": []
+    },
+    {
+      "label": "도커: 백엔드 전체 실행 (DB + Spring)",
+      "type": "shell",
+      "command": "docker compose up -d --build",
+      "problemMatcher": []
+    },
+    {
+      "label": "도커: 백엔드 중지",
+      "type": "shell",
+      "command": "docker compose down",
+      "problemMatcher": []
+    },
+    {
+      "label": "K8s: 백엔드 배포",
+      "type": "shell",
+      "command": "docker build -t kkn-board-api:1.0 . && kubectl apply -k k8s/",
+      "problemMatcher": []
+    },
+    {
+      "label": "K8s: 상태 보기",
+      "type": "shell",
+      "command": "kubectl -n kkn-board get pods,svc",
+      "problemMatcher": []
+    },
+    {
+      "label": "EKS: 백엔드 배포 (ECR 푸시 + 적용)",
+      "type": "shell",
+      "command": "./k8s/eks/deploy.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "EKS: 클러스터 + Gateway 생성 (요금 발생)",
+      "type": "shell",
+      "command": "./aws/create-cluster.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "EKS: 전부 삭제 (요금 중지)",
+      "type": "shell",
+      "command": "./aws/delete-cluster.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "EKS: 접속 주소 보기",
+      "type": "shell",
+      "command": "kubectl -n kkn-board get gateway kkn-board-gateway -o jsonpath='{.status.addresses[0].value}'; echo",
+      "problemMatcher": []
+    }
+  ]
+}

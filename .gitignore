@@ -30,4 +30,9 @@ build/
 !**/src/test/**/build/
 
 ### VS Code ###
-.vscode/
+# .vscode/ 는 팀 공용 실행 설정이라 커밋함
+
+### 비밀값 (절대 커밋 금지) ###
+.env
+config/application.properties
+k8s/db-secret.env

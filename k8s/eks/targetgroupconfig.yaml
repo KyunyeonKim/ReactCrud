@@ -1,0 +1,17 @@
+# ALB가 Pod IP로 바로 보내도록(ip 타입) + 헬스체크
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: kkn-board-api
+  namespace: kkn-board
+spec:
+  targetReference:
+    kind: Service
+    name: kkn-board-api
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /api/board
+      healthCheckProtocol: HTTP
+      matcher:
+        httpCode: "200"

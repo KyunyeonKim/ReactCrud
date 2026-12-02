@@ -1,0 +1,11 @@
+target
+.git
+.idea
+*.iml
+.vscode
+k8s
+docker-compose.yml
+DOCKER_K8S.md
+.env
+config
+k8s/db-secret.env
