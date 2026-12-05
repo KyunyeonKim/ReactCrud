@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  board 테이블 SQL. namespace = 자바 인터페이스, id = 메서드 이름
+  테이블 이름에 스키마를 붙이지 않음 → 요청의 테넌트 스키마(board_a 등)에서 실행됨 (TenantAwareDataSource)
+-->
+<mapper namespace="com.boardback.boardback.mapper.BoardMapper">
+
+    <sql id="columns">no, type, title, contents, member_no</sql>
+
+    <select id="findAll" resultType="Board">
+        SELECT <include refid="columns"/>
+        FROM board
+        ORDER BY no DESC
+    </select>
+
+    <select id="findById" parameterType="int" resultType="Board">
+        SELECT <include refid="columns"/>
+        FROM board
+        WHERE no = #{no}
+    </select>
+
+    <insert id="insert" parameterType="Board" useGeneratedKeys="true" keyProperty="no">
+        INSERT INTO board (type, title, contents, member_no)
+        VALUES (#{type}, #{title}, #{contents}, #{memberNo})
+    </insert>
+
+    <update id="update" parameterType="Board">
+        UPDATE board
+        SET type     = #{type},
+            title    = #{title},
+            contents = #{contents}
+        WHERE no = #{no}
+    </update>
+
+    <delete id="deleteById" parameterType="int">
+        DELETE FROM board
+        WHERE no = #{no}
+    </delete>
+</mapper>
