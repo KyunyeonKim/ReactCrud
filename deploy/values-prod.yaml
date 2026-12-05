@@ -1,0 +1,4 @@
+# 모든 테넌트 공통 값. 이미지 태그는 GitHub Actions(cd.yml)가 커밋 해시로 자동 갱신 — 직접 수정하지 마세요.
+image:
+  repository: REGISTRY/kkn-board-api
+  tag: initial

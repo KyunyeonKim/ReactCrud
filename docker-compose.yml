@@ -17,6 +17,7 @@ services:
       - "3307:3306"          # 로컬 MySQL(3306)과 안 겹치게
     volumes:
       - mysql-data:/var/lib/mysql
+      - ./k8s/initdb:/docker-entrypoint-initdb.d:ro   # 테넌트 스키마(board_*) 권한, 로컬 K8s와 같은 파일 (최초 1회)
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
@@ -31,6 +32,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://kkn-board-db:3306/${MYSQL_DATABASE:-boarddb}?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      # 도메인별 스키마 데모: http://a.localhost:3000 → board_a, http://b.localhost:3000 → board_b
+      TENANT_MAPPING: ${TENANT_MAPPING:-localhost=default,a.localhost=board_a,b.localhost=board_b}
+      TENANT_TRUST_FORWARDED_HOST: "true"     # npm start 프록시가 보낸 원래 호스트를 믿음 (로컬 전용)
     depends_on:
       kkn-board-db:
         condition: service_healthy

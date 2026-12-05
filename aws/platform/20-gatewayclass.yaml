@@ -1,7 +1,0 @@
-# "이 Gateway는 EKS Auto Mode가 ALB로 만들어라"
-apiVersion: gateway.networking.k8s.io/v1
-kind: GatewayClass
-metadata:
-  name: kkn-board-alb
-spec:
-  controllerName: eks.amazonaws.com/gateway-alb

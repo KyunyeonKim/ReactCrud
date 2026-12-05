@@ -1,0 +1,17 @@
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: {{ include "kkn.name" . }}
+  labels:
+    {{- include "kkn.labels" . | nindent 4 }}
+spec:
+  targetReference:
+    kind: Service
+    name: {{ include "kkn.name" . }}
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /actuator/health/readiness
+      healthCheckProtocol: HTTP
+      matcher:
+        httpCode: "200"

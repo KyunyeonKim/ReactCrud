@@ -5,6 +5,9 @@ metadata:
   namespace: kkn-board
 data:
   SPRING_DATASOURCE_URL: jdbc:mysql://kkn-board-db:3306/boarddb?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul
+  # 도메인별 스키마 데모 (npm start 프록시 경유)
+  TENANT_MAPPING: "localhost=default,a.localhost=board_a,b.localhost=board_b"
+  TENANT_TRUST_FORWARDED_HOST: "true"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -22,14 +25,19 @@ spec:
         app: kkn-board-api
     spec:
       initContainers:
-        # MySQL이 뜰 때까지 대기 (안 그러면 Spring이 기동 실패 후 재시작 반복)
+        # [Init 컨테이너] MySQL이 뜰 때까지 대기 → 끝나야 본 컨테이너 시작
         - name: wait-for-db
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z kkn-board-db 3306; do echo waiting for kkn-board-db; sleep 2; done"]
+      terminationGracePeriodSeconds: 40     # graceful shutdown(20s) + 여유
       containers:
         - name: kkn-board-api
           image: kkn-board-api:1.0           # 원격 클러스터면 <dockerhub-id>/kkn-board-api:1.0 으로 변경
           imagePullPolicy: IfNotPresent
+          lifecycle:
+            preStop:                          # 로드밸런서에서 빠질 시간을 준 뒤 종료
+              exec:
+                command: ["sh", "-c", "sleep 10"]
           ports:
             - containerPort: 8080
           envFrom:
@@ -46,15 +54,22 @@ spec:
                 secretKeyRef:
                   name: kkn-board-db-secret
                   key: MYSQL_PASSWORD
-          readinessProbe:
-            tcpSocket:
+          # Spring Actuator 헬스체크 (DB 조회 없이 앱 상태만 확인)
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
               port: 8080
-            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
             periodSeconds: 5
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /actuator/health/liveness
               port: 8080
-            initialDelaySeconds: 60
             periodSeconds: 10
           resources:
             requests:
@@ -62,6 +77,15 @@ spec:
               memory: 384Mi
             limits:
               memory: 768Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}                        # [emptyDir] Tomcat 임시 파일용
 ---
 apiVersion: v1
 kind: Service

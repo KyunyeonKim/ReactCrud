@@ -1,0 +1,17 @@
+# ArgoCD: 모든 테넌트 공용 리소스 (DB 접속 Secret)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kkn-board-shared
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/KyunyeonKim/kkn-board-api.git
+    targetRevision: main
+    path: deploy/shared
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kkn-board
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

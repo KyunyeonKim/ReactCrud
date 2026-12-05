@@ -3,6 +3,8 @@
     "vscjava.vscode-java-pack",
     "vmware.vscode-boot-dev-pack",
     "ms-azuretools.vscode-docker",
-    "ms-kubernetes-tools.vscode-kubernetes-tools"
+    "ms-kubernetes-tools.vscode-kubernetes-tools",
+    "hashicorp.terraform",
+    "github.vscode-github-actions"
   ]
 }

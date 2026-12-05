@@ -1,0 +1,19 @@
+# cp terraform.tfvars.example terraform.tfvars 후 수정 (terraform.tfvars 는 Git 제외)
+region      = "ap-northeast-2"
+environment = "prod"
+
+# kubectl 접속 허용 IP (내 IP/32 로 좁히세요)
+admin_cidrs = ["0.0.0.0/0"]
+
+# 공부용으로 비용을 줄이려면 false / false
+db_multi_az            = true
+db_deletion_protection = true
+
+# 알람 받을 이메일
+alarm_email = ""
+
+# 도메인 (테넌트 도메인까지 모두, 첫 번째가 대표). 없으면 [] 로 두기
+# 도메인별 스키마는 k8s/prod/configmap.yaml 의 TENANT_MAPPING 과 짝을 맞추세요
+domain_names   = []
+# domain_names = ["board.example.com", "a.board.example.com", "b.board.example.com"]
+hosted_zone_id = ""

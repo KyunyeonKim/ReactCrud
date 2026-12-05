@@ -1,0 +1,14 @@
+# 테넌트 추가 예시: 파일 이름을 a.yaml 로 바꾸고 main 에 머지하면
+#  → ArgoCD가 kkn-board-api-a (Deployment·Service·HPA·PDB·HTTPRoute·전용 NodePool) 생성
+#  → 앱이 켜지면서 board_a 스키마·테이블 자동 생성
+# 도메인은 infra/terraform 의 domain_names 에도 추가해야 CloudFront가 받습니다.
+tenant: a
+schema: board_a
+host: a.board.example.com
+replicas:
+  min: 2
+  max: 10
+nodePool:
+  enabled: true        # a 전용 노드 → a 트래픽이 늘면 a 노드만 늘어남
+  cpuLimit: "16"
+  capacityType: on-demand

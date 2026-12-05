@@ -30,7 +30,9 @@ React(프론트) + Spring Boot(백엔드) 게시판 프로젝트를 Docker / Kub
 | VS Code | 두 레포 워크스페이스, F5로 Spring + npm start | ✅ 열림 확인 |
 | 비밀값 분리 | 비밀번호를 Git 밖 파일로 분리, `*.example`만 커밋 | ✅ |
 | nginx 제거 | 프론트 Docker·nginx·K8s 삭제, CORS를 설정 파일로 이동 | ✅ 코드 반영 (로컬 재확인 필요) |
-| AWS | EKS Auto Mode + Gateway API(API), S3 + CloudFront(화면) | ⬜ 파일만 작성, 미실행 (요금 발생) |
+| 앱 운영 준비 | Actuator 프로브 · Flyway(V1) · graceful shutdown · non-root 컨테이너 | ✅ 코드 반영 (실행 확인 필요) |
+| CI/CD | GitHub Actions(ci·cd, OIDC) → ECR → ArgoCD GitOps | ⬜ 파일만 작성 |
+| 운영 인프라 | Terraform: VPC 2AZ · EKS Auto Mode · RDS Multi-AZ · Secrets Manager · ECR · CloudFront(VPC origin) · WAF · 알람 | ⬜ 파일만 작성, 미실행 (요금 발생) |
 
 ### 2026-12-01 로컬 Docker 검증 결과 (nginx 제거 전 구성)
 - http://localhost:3000 화면 표시 ✅
@@ -64,7 +66,12 @@ cd ~/reactcrudpront && npm install && npm start       # 화면 → http://localh
 - 로컬 K8s: 백엔드 `DOCKER_K8S.md`
 - AWS: 백엔드 `aws/README.md` → 프론트 `aws/` 스크립트
 
-## 4. 비밀값 관리 (Git에 올리지 않는 파일)
+## 4. 비밀값 관리
+
+**운영:** DB 비밀번호는 Terraform이 임시 생성해 RDS·Secrets Manager에만 저장(state에도 없음) → External Secrets가 K8s Secret으로 동기화.
+AWS 접근은 키 없이 GitHub OIDC · EKS Pod Identity. 자세한 표는 백엔드 README "비밀번호 · AWS 키는 어디에?".
+
+**로컬 (Git에 올리지 않는 파일):**
 
 | 파일 | 용도 |
 |---|---|
@@ -87,17 +94,16 @@ cd ~/reactcrudpront && npm install && npm start       # 화면 → http://localh
 **바로 할 수 있는 것**
 - [ ] 앱 버그: 글쓰기 시 게시판 종류 기본값이 저장되지 않음 (상세 화면 "타입 미지정")
 - [ ] 앱 버그: 상세 화면 생성일/수정일 컬럼이 엔티티에 없음
-- [ ] Spring Actuator 헬스체크 추가 (지금은 `/api/board` 를 헬스체크로 사용)
 - [ ] 로컬 Kubernetes(Docker Desktop) 실제 배포 확인
 - [ ] nginx 제거 후 로컬 재확인 (`docker compose` + `npm start`로 글쓰기까지)
 
-**실서비스로 갈 때**
-- [ ] DB를 Amazon RDS로 분리
-- [ ] 비밀값을 AWS Secrets Manager + External Secrets로 관리
-- [ ] GitHub Actions → ECR(커밋 해시 태그) → ArgoCD 자동 배포
-- [ ] 도메인 + ACM 인증서로 HTTPS
-- [ ] 공용 인프라(`aws/`)를 별도 인프라 레포로 분리
-- [ ] CloudFront → ALB 구간 HTTPS, ALB를 CloudFront에서만 접근하도록 제한
+- [ ] 멀티테넌트 로컬 확인 (`docker compose down -v` 후 `curl -H "Host: a.localhost" ...`)
+
+**운영 구축할 때**
+- [ ] `terraform plan` 으로 검증 (Terraform 코드는 실행 검증 전)
+- [ ] `terraform apply` → `infra/scripts/bootstrap.sh` → GitHub Variables 등록
+- [ ] 인프라 코드(`infra/`)를 별도 레포로 분리, dev/prod 환경 분리
+- [ ] CloudFront → 내부 ALB 구간 HTTPS (도메인 + ACM)
 
 **보안 참고**
 - 예전 커밋(`main` 기록)의 `application.properties`에 로컬 MySQL 계정(root)이 남아 있습니다.
@@ -111,4 +117,7 @@ cd ~/reactcrudpront && npm install && npm start       # 화면 → http://localh
 | 2026-11-28 | AWS EKS Auto Mode + Kubernetes Gateway API 설정 |
 | 2026-11-29 | 비밀번호를 Git에서 분리 (`.env`, `*.example`) |
 | 2026-12-01 | 로컬 Docker 동작 확인, 레포 이름 `kkn-board-api` / `kkn-board-web`, README·구조도 |
+| 2026-12-05 | **도메인별 DB 스키마(멀티테넌트)**: Host → 스키마(`TENANT_MAPPING`), Hibernate SCHEMA 멀티테넌시, 스키마별 Flyway, CloudFront 다중 도메인 + Host 전달. 강의 노트 개념 반영(안티 어피니티 · arm64 선호 · emptyDir) |
+| 2026-12-02 | **운영 구성 세팅**: Actuator·Flyway·graceful shutdown, `k8s/prod`(RDS·External Secrets·HPA·PDB), Terraform(`infra/terraform`), ArgoCD, GitHub Actions OIDC CI/CD. 학습용 `aws/`·`k8s/eks`·프론트 CloudFormation 은 Terraform으로 대체 |
 | 2026-12-02 | **nginx 제거**: 로컬은 `npm start` proxy, AWS 화면은 S3 + CloudFront, `/api`는 CloudFront → ALB Gateway. 프론트 Dockerfile·nginx·compose·K8s 삭제, 백엔드 CORS를 `WebConfig` + `app.cors.allowed-origins`로 이동 |
+| 2026-12-05 | **테넌트별 배포**: Helm 차트 1개(`deploy/chart`) + `deploy/tenants/*.yaml` → ArgoCD ApplicationSet이 테넌트마다 Deployment·HPA·HTTPRoute·전용 NodePool 생성. `k8s/prod` 대체. 배포 실습 가이드(`docs/DEPLOY_GUIDE.md`), `teardown.sh` |

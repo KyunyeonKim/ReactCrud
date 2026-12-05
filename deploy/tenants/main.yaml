@@ -1,0 +1,10 @@
+# 기본 테넌트: 등록 안 된 모든 도메인 → RDS 기본 DB(boarddb)
+# 공용 general-purpose 노드 사용 (전용 노드 없음)
+tenant: main
+schema: default
+host: ""
+replicas:
+  min: 2
+  max: 6
+nodePool:
+  enabled: false

@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kkn.name" . }}
+  labels:
+    {{- include "kkn.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.min }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0        # 배포 중에도 최소 개수 유지
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "kkn.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kkn.selectorLabels" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 40
+      {{- if .Values.nodePool.enabled }}
+      # [노드셀렉터 + 톨러레이션] 이 테넌트 전용 노드에만 배치
+      nodeSelector:
+        kkn-board/tenant: {{ .Values.tenant | quote }}
+      tolerations:
+        - key: kkn-board/tenant
+          operator: Equal
+          value: {{ .Values.tenant | quote }}
+          effect: NoSchedule
+      {{- end }}
+      # [토폴로지 분배] AZ마다 고르게
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "kkn.selectorLabels" . | nindent 14 }}
+      affinity:
+        # [파드 안티 어피니티] 같은 테넌트 Pod끼리 다른 노드로
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "kkn.selectorLabels" . | nindent 20 }}
+        # [노드 어피니티 · 선호] Graviton(arm64) 우선
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 50
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/arch
+                    operator: In
+                    values: ["arm64"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: kkn-board-api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: 8080
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75"
+            # 이 Pod들은 이 테넌트의 도메인 → 스키마만 처리 (다른 도메인은 404)
+            - name: TENANT_MAPPING
+              value: {{ include "kkn.tenantMapping" . | quote }}
+            - name: TENANT_FALLBACK_TO_DEFAULT
+              value: "false"
+            - name: TENANT_TRUST_FORWARDED_HOST
+              value: "false"
+          envFrom:
+            - secretRef:
+                name: kkn-board-api-secret     # DB URL·계정 (External Secrets, 모든 테넌트 공용)
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 10"]
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

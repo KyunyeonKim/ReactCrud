@@ -3,7 +3,8 @@
 ## 구성
 - `Dockerfile` : Maven 빌드 → JRE 11 실행 이미지 (`kkn-board-api:1.0`)
 - `docker-compose.yml` : MySQL 8 + 백엔드. DB 접속정보는 `SPRING_DATASOURCE_*` 환경변수로 주입
-- `k8s/` : namespace `kkn-board` / MySQL StatefulSet / 백엔드 Deployment + Service(`kkn-board-api:8080`)
+- `k8s/` : 로컬 쿠버네티스용 (namespace · MySQL StatefulSet · API)
+- `deploy/` : 운영용 (RDS · External Secrets · HPA · PDB · Gateway HTTPRoute) — ArgoCD가 배포
 
 로컬에서 IDE로 실행할 땐 기존 `application.properties`(localhost:3306) 그대로 동작합니다.
 
@@ -37,10 +38,5 @@ kubectl -n kkn-board port-forward svc/kkn-board-api 8080:8080   # 프론트 npm 
 MySQL은 PVC(1Gi)를 쓰므로 클러스터에 기본 StorageClass가 있어야 합니다.
 DB 비밀번호는 `k8s/db-secret.env`(Git 제외)에서 Secret으로 생성됩니다.
 
-## AWS
-API는 EKS + Gateway API(ALB), 화면은 프론트 레포의 S3 + CloudFront입니다. 자세한 내용은 `aws/README.md`.
-```bash
-./aws/create-cluster.sh      # 클러스터 + Gateway(ALB)
-./k8s/eks/deploy.sh          # 백엔드 ECR 푸시 + 배포
-# → 프론트 레포: ./aws/create-frontend.sh → ./aws/deploy.sh
-```
+## 운영 (AWS)
+Terraform(`infra/terraform`) + ArgoCD로 구축합니다. 순서와 비밀 관리는 README의 **운영 인프라** 장을 보세요.

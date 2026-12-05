@@ -1,0 +1,40 @@
+{{- if .Values.nodePool.enabled }}
+# 테넌트 전용 노드풀 (EKS Auto Mode). Pod가 늘면 이 풀에 노드가 자동으로 추가되고, 비면 정리됨.
+# [테인트] kkn-board/tenant=<이름>:NoSchedule → 톨러레이션 가진 이 테넌트 Pod만 올라올 수 있음
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: {{ include "kkn.name" . }}
+  labels:
+    {{- include "kkn.labels" . | nindent 4 }}
+spec:
+  template:
+    metadata:
+      labels:
+        kkn-board/tenant: {{ .Values.tenant | quote }}
+    spec:
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: default
+      requirements:
+        - key: eks.amazonaws.com/instance-category
+          operator: In
+          values: ["c", "m", "r"]
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["arm64", "amd64"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: [{{ .Values.nodePool.capacityType | quote }}]
+      taints:
+        - key: kkn-board/tenant
+          value: {{ .Values.tenant | quote }}
+          effect: NoSchedule
+      expireAfter: 336h          # 2주마다 노드 교체 (보안 패치) — PDB가 무중단 보장
+  limits:
+    cpu: {{ .Values.nodePool.cpuLimit | quote }}
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 2m
+{{- end }}
