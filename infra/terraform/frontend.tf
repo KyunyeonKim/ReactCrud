@@ -1,6 +1,6 @@
 # 화면: S3(비공개) + CloudFront(+WAF). /api/* 는 CloudFront VPC origin → 내부 ALB(Gateway)
 locals {
-  use_domain = var.domain_name != "" && var.hosted_zone_id != ""
+  use_domain = length(var.domain_names) > 0 && var.hosted_zone_id != ""
   has_api    = var.api_alb_arn != "" && var.api_alb_dns_name != ""
 }
 
@@ -61,8 +61,9 @@ resource "aws_cloudfront_vpc_origin" "api" {
 resource "aws_acm_certificate" "web" {
   count             = local.use_domain ? 1 : 0
   provider          = aws.us_east_1
-  domain_name       = var.domain_name
-  validation_method = "DNS"
+  domain_name               = var.domain_names[0]
+  subject_alternative_names = slice(var.domain_names, 1, length(var.domain_names)) # 테넌트 도메인
+  validation_method         = "DNS"
   lifecycle { create_before_destroy = true }
 }
 
@@ -90,7 +91,7 @@ resource "aws_cloudfront_distribution" "web" {
   default_root_object = "index.html"
   http_version        = "http2and3"
   price_class         = "PriceClass_200"
-  aliases             = local.use_domain ? [var.domain_name] : []
+  aliases             = local.use_domain ? var.domain_names : []
   web_acl_id          = aws_wafv2_web_acl.cloudfront.arn
 
   origin {
@@ -132,7 +133,8 @@ resource "aws_cloudfront_distribution" "web" {
       allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
       cached_methods           = ["GET", "HEAD"]
       cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # Managed-CachingDisabled
-      origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # Managed-AllViewerExceptHostHeader
+      # Managed-AllViewer: 사용자가 접속한 도메인(Host)을 그대로 Spring까지 전달 → 도메인별 스키마 선택
+      origin_request_policy_id = "216adef6-5c7f-47e4-b989-5492eafa07d3"
     }
   }
 
@@ -164,9 +166,9 @@ resource "aws_s3_bucket_policy" "web" {
 }
 
 resource "aws_route53_record" "web" {
-  count   = local.use_domain ? 1 : 0
-  zone_id = var.hosted_zone_id
-  name    = var.domain_name
+  for_each = local.use_domain ? toset(var.domain_names) : toset([])
+  zone_id  = var.hosted_zone_id
+  name     = each.value
   type    = "A"
   alias {
     name                   = aws_cloudfront_distribution.web.domain_name

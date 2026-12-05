@@ -50,6 +50,12 @@ spec:
           volumeMounts:
             - name: mysql-data
               mountPath: /var/lib/mysql
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d   # 테넌트 스키마 권한 (최초 1회)
+      volumes:
+        - name: initdb
+          configMap:
+            name: kkn-board-db-initdb
           resources:
             requests:
               cpu: 100m

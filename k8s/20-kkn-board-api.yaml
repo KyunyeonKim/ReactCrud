@@ -5,6 +5,9 @@ metadata:
   namespace: kkn-board
 data:
   SPRING_DATASOURCE_URL: jdbc:mysql://kkn-board-db:3306/boarddb?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul
+  # 도메인별 스키마 데모 (npm start 프록시 경유)
+  TENANT_MAPPING: "localhost=default,a.localhost=board_a,b.localhost=board_b"
+  TENANT_TRUST_FORWARDED_HOST: "true"
 ---
 apiVersion: apps/v1
 kind: Deployment

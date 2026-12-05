@@ -49,14 +49,15 @@ variable "db_password_version" {
 }
 
 # ---- 도메인 (선택) ----
-variable "domain_name" {
-  description = "예: board.example.com (비우면 CloudFront 기본 주소 사용)"
-  type        = string
-  default     = ""
+variable "domain_names" {
+  description = "CloudFront에 붙일 도메인 목록 (테넌트 도메인 포함). 첫 번째가 대표. 비우면 CloudFront 기본 주소"
+  type        = list(string)
+  default     = []
+  # 예) ["board.example.com", "a.board.example.com", "b.board.example.com"]
 }
 
 variable "hosted_zone_id" {
-  description = "domain_name이 속한 Route 53 호스팅 영역 ID"
+  description = "domain_names가 속한 Route 53 호스팅 영역 ID (모든 도메인이 같은 영역에 있다고 가정)"
   type        = string
   default     = ""
 }

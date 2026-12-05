@@ -23,7 +23,7 @@ output "cloudfront_distribution_id" {
 }
 
 output "site_url" {
-  value = local.use_domain ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.web.domain_name}"
+  value = local.use_domain ? "https://${try(var.domain_names[0], "")}" : "https://${aws_cloudfront_distribution.web.domain_name}"
 }
 
 # GitHub 레포 Settings → Secrets and variables → Actions → Variables 에 등록할 값 (비밀값 아님)

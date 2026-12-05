@@ -24,8 +24,9 @@
 2. [환경별 구조](#-환경별-구조)
 3. [파일별 책임](#-파일별-책임)
 4. [운영 인프라 (AWS)](#-운영-인프라-aws)
-5. [API](#-api)
-6. [세팅 계획](#-세팅-계획)
+5. [도메인별 스키마 (멀티테넌트)](#-도메인별-스키마-멀티테넌트)
+6. [API](#-api)
+7. [세팅 계획](#-세팅-계획)
 
 ---
 
@@ -351,6 +352,71 @@ EKS 클러스터 · Auto Mode 노드 · NAT Gateway 2개 · RDS Multi-AZ · ALB 
 
 ---
 
+## 🏢 도메인별 스키마 (멀티테넌트)
+
+접속한 **도메인(호스트)마다 다른 DB 스키마**를 씁니다. 코드·서버는 하나, 데이터는 도메인별로 분리됩니다.
+
+```mermaid
+flowchart LR
+    A(["a.board.com"]) --> CF["CloudFront<br/>Host 그대로 전달"]
+    B(["b.board.com"]) --> CF
+    CF --> API["🍃 kkn-board-api<br/>TenantFilter: Host → 스키마"]
+    API -- "a.board.com" --> SA[("board_a")]
+    API -- "b.board.com" --> SB[("board_b")]
+    API -- "그 외 / 매핑 없음" --> SD[("기본 스키마<br/>boarddb")]
+
+    classDef web fill:#E6F1FB,stroke:#185FA5,color:#0C447C
+    classDef api fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    classDef db fill:#FAEEDA,stroke:#854F0B,color:#633806
+    classDef aws fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
+    class API api
+    class SA,SB,SD db
+    class CF,A,B aws
+```
+
+**동작 순서**
+1. `TenantFilter`가 `/api/*` 요청의 Host를 보고 스키마를 정함 (`TENANT_MAPPING`)
+2. Hibernate **SCHEMA 멀티테넌시**: 커넥션을 꺼낼 때 그 스키마로 전환 (`setCatalog`) — 커넥션 풀은 하나
+3. 앱이 켜질 때 `TenantFlywayMigrator`가 **스키마마다** `db/migration` 적용 → 스키마·테이블 자동 생성
+4. `/actuator` 헬스체크는 테넌트와 무관
+
+**설정 (환경변수)**
+
+| 변수 | 의미 | 로컬 | 운영 |
+|---|---|---|---|
+| `TENANT_MAPPING` | `도메인=스키마` 목록, `default` = 기본 스키마, **비우면 단일 스키마** | `localhost=default,a.localhost=board_a,b.localhost=board_b` | `k8s/prod/configmap.yaml` |
+| `TENANT_FALLBACK_TO_DEFAULT` | 모르는 도메인 → 기본 스키마(`true`) / 404(`false`) | `true` | `false` |
+| `TENANT_TRUST_FORWARDED_HOST` | `X-Forwarded-Host` 믿기 (개발 서버 프록시용) | `true` | `false` |
+
+**테넌트 추가 (운영)**
+1. `k8s/prod/configmap.yaml` 의 `TENANT_MAPPING` 에 `c.board.example.com=board_c` 추가
+2. `infra/terraform/terraform.tfvars` 의 `domain_names` 에 `c.board.example.com` 추가 → `terraform apply` (인증서·DNS·CloudFront)
+3. main 머지 → ArgoCD 배포 → 앱이 켜지며 `board_c` 스키마 자동 생성
+
+**로컬에서 확인**
+```bash
+docker compose down -v && docker compose up -d --build   # 처음 한 번: 테넌트 스키마 권한 스크립트 실행을 위해 DB 초기화
+curl -H "Host: a.localhost" localhost:8080/api/board     # board_a
+curl -H "Host: b.localhost" localhost:8080/api/board     # board_b
+curl localhost:8080/api/board                            # 기본 스키마 (boarddb)
+```
+
+| 파일 | 역할 |
+|---|---|
+| `tenant/TenantRegistry.java` | `TENANT_MAPPING` 파싱, 호스트 → 스키마, 스키마 이름 검증 |
+| `tenant/TenantFilter.java` | `/api/*` 요청마다 테넌트 결정, 모르는 도메인 404 |
+| `tenant/TenantContext.java` | 요청 처리 중 테넌트 보관 (ThreadLocal) |
+| `tenant/SchemaMultiTenantConnectionProvider.java` · `TenantIdentifierResolver.java` · `TenancyConfig.java` | Hibernate SCHEMA 멀티테넌시 연결 |
+| `tenant/TenantFlywayMigrator.java` | 스키마별 Flyway 마이그레이션 |
+| `k8s/initdb/01-grant-tenant-schemas.sh` | 로컬 MySQL: 앱 계정에 `board_*` 스키마 권한 (Docker·로컬 K8s 공용) |
+| `k8s/prod/configmap.yaml` | 운영 매핑 |
+| `infra/terraform/frontend.tf` | 여러 도메인(`domain_names`) · 인증서 SAN · `/api` Host 전달(AllViewer) |
+
+> ⚠️ **도메인별 스키마는 데이터 분리이지 인증이 아닙니다.** 로그인·권한 기능을 붙일 때도 테넌트별로 확인해야 합니다.
+> 스키마 이름은 `board_` 로 시작하게 하세요 (로컬 MySQL 권한 규칙). 운영 RDS는 관리 계정이라 제한 없음.
+
+---
+
 ## 🔌 API
 
 | Method | Path | 설명 |
@@ -372,6 +438,7 @@ EKS 클러스터 · Auto Mode 노드 · NAT Gateway 2개 · RDS Multi-AZ · ALB 
 - [x] **4단계** 앱 운영 준비: Actuator 헬스체크 · Flyway · graceful shutdown · non-root *(코드 반영, 실행 확인 필요)*
 - [x] **5단계** CI/CD: GitHub Actions(OIDC) → ECR → ArgoCD GitOps *(파일 작성)*
 - [x] **6단계** 운영 인프라 Terraform: VPC · EKS · RDS · Secrets Manager · CloudFront · WAF · 알람 *(파일 작성)*
+- [x] **6-1단계** 도메인별 DB 스키마 (멀티테넌트): Host → 스키마, 스키마별 Flyway, CloudFront 다중 도메인 *(코드 반영, 실행 확인 필요)*
 - [ ] **7단계** 실제 구축: `terraform plan/apply` → `bootstrap.sh` → GitHub Variables 등록
 - [ ] **8단계** 인프라 코드를 별도 레포로 분리 · dev/prod 환경 분리 · 게시판 버그 수정
 

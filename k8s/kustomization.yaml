@@ -6,6 +6,13 @@ resources:
   - 10-kkn-board-db.yaml
   - 20-kkn-board-api.yaml
 # DB 비밀번호는 Git에 없는 db-secret.env 에서 Secret으로 생성
+configMapGenerator:
+  - name: kkn-board-db-initdb
+    namespace: kkn-board
+    files:
+      - initdb/01-grant-tenant-schemas.sh
+    options:
+      disableNameSuffixHash: true
 secretGenerator:
   - name: kkn-board-db-secret
     namespace: kkn-board

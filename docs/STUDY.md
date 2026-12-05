@@ -24,6 +24,7 @@
 14. [용어 사전](#14-용어-사전)
 15. [스스로 점검하기](#15-스스로-점검하기)
 16. [강의 노트 개념 지도 (도커·쿠버네티스 노트 ↔ kkn-board)](#16-강의-노트-개념-지도)
+17. [멀티테넌트: 도메인별 DB 스키마](#17-멀티테넌트-도메인별-db-스키마)
 
 ---
 
@@ -428,4 +429,53 @@ flowchart LR
 | Nginx 프록시 (3 Tier) | ➖ 2026-12-02 제거 → CloudFront + Gateway가 대신 |
 | DB 이중화 (Primary-Standby) | ✅ RDS **Multi-AZ** (대기 DB 자동 전환) |
 | GitHub Actions · Secret | ✅ `.github/workflows` — 다만 **Docker Hub 비밀번호 Secret 대신 OIDC**로 키 자체를 없앰 |
+
+---
+
+## 17. 멀티테넌트: 도메인별 DB 스키마
+
+**테넌트(tenant)** = 같은 서비스를 따로 쓰는 고객·팀 단위. 아파트 한 동(앱)에 여러 세대(테넌트)가 살지만 각자 자기 집(데이터)만 쓰는 구조입니다.
+
+### 데이터를 나누는 3가지 방식
+
+| 방식 | 구조 | 장점 | 단점 |
+|---|---|---|---|
+| DB 분리 | 테넌트마다 DB 서버 | 완전 격리 | 비용·관리 많음 |
+| **스키마 분리** ✅ | DB 하나, 테넌트마다 스키마 | 격리 좋음 + 비용 적음 | 테넌트 수가 아주 많으면 관리 부담 |
+| 행(row) 분리 | 테이블 하나, `tenant_id` 컬럼 | 가장 저렴 | 쿼리마다 조건 필수, 실수하면 섞임 |
+
+kkn-board는 **스키마 분리**를 씁니다. MySQL에서 스키마 = 데이터베이스입니다.
+
+### 요청 하나가 스키마를 찾아가는 길
+
+```
+a.board.com 접속
+ → CloudFront (Host: a.board.com 그대로 전달 — Managed-AllViewer 정책)
+ → 내부 ALB → Spring
+ → TenantFilter: Host "a.board.com" → TENANT_MAPPING 에서 "board_a"
+ → TenantContext(ThreadLocal)에 board_a 저장
+ → Hibernate가 세션을 열 때 TenantIdentifierResolver 에게 물어봄 → board_a
+ → SchemaMultiTenantConnectionProvider 가 커넥션을 board_a 로 전환 (setCatalog)
+ → SELECT * FROM board  (= board_a.board)
+ → 요청 끝나면 TenantContext 비움, 커넥션은 풀로 (HikariCP가 원래 스키마로 되돌림)
+```
+
+### 알아 둘 개념
+
+| 개념 | 설명 | 📁 |
+|---|---|---|
+| ThreadLocal | 요청(스레드)마다 따로 보관되는 변수 — 동시에 온 a, b 요청이 섞이지 않음 | `TenantContext.java` |
+| Servlet Filter | 컨트롤러보다 먼저 모든 요청을 거치는 관문 | `TenantFilter.java` |
+| Hibernate 멀티테넌시 (SCHEMA) | Hibernate가 세션마다 테넌트를 물어보고 그에 맞는 커넥션을 받음 | `TenancyConfig.java` |
+| 커넥션 풀 공유 | 테넌트마다 풀을 만들지 않고 하나를 공유, 꺼낼 때 스키마만 전환 → DB 연결 수 절약 | `SchemaMultiTenantConnectionProvider.java` |
+| 스키마별 마이그레이션 | 같은 SQL을 모든 스키마에 → 테이블 구조 항상 동일, 새 테넌트는 자동 생성 | `TenantFlywayMigrator.java` |
+| Host 헤더 신뢰 | 운영은 CloudFront가 넘긴 Host만, 로컬 개발 서버 프록시일 때만 `X-Forwarded-Host` | `TENANT_TRUST_FORWARDED_HOST` |
+| 입력 검증 | 스키마 이름은 영문·숫자·`_`만 → SQL 주입 방지 | `TenantRegistry.java` |
+| fallback / 404 | 모르는 도메인을 기본 스키마로 보낼지, 거절할지 | `TENANT_FALLBACK_TO_DEFAULT` |
+
+### 스스로 점검
+1. a.board.com과 b.board.com 요청이 동시에 와도 데이터가 섞이지 않는 이유는? (ThreadLocal + 요청 끝에 clear)
+2. 운영에서 `X-Forwarded-Host`를 믿으면 안 되는 이유는? (사용자가 헤더를 조작해 다른 테넌트 데이터를 볼 수 있음)
+3. 테넌트를 하나 추가하려면 어디를 바꾸나요? (ConfigMap 매핑 + Terraform 도메인 → 스키마는 자동 생성)
+4. 스키마 분리가 행(row) 분리보다 안전한 이유는?
 

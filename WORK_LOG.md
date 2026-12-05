@@ -97,6 +97,8 @@ AWS 접근은 키 없이 GitHub OIDC · EKS Pod Identity. 자세한 표는 백�
 - [ ] 로컬 Kubernetes(Docker Desktop) 실제 배포 확인
 - [ ] nginx 제거 후 로컬 재확인 (`docker compose` + `npm start`로 글쓰기까지)
 
+- [ ] 멀티테넌트 로컬 확인 (`docker compose down -v` 후 `curl -H "Host: a.localhost" ...`)
+
 **운영 구축할 때**
 - [ ] `terraform plan` 으로 검증 (Terraform 코드는 실행 검증 전)
 - [ ] `terraform apply` → `infra/scripts/bootstrap.sh` → GitHub Variables 등록
@@ -115,5 +117,6 @@ AWS 접근은 키 없이 GitHub OIDC · EKS Pod Identity. 자세한 표는 백�
 | 2026-11-28 | AWS EKS Auto Mode + Kubernetes Gateway API 설정 |
 | 2026-11-29 | 비밀번호를 Git에서 분리 (`.env`, `*.example`) |
 | 2026-12-01 | 로컬 Docker 동작 확인, 레포 이름 `kkn-board-api` / `kkn-board-web`, README·구조도 |
+| 2026-12-05 | **도메인별 DB 스키마(멀티테넌트)**: Host → 스키마(`TENANT_MAPPING`), Hibernate SCHEMA 멀티테넌시, 스키마별 Flyway, CloudFront 다중 도메인 + Host 전달. 강의 노트 개념 반영(안티 어피니티 · arm64 선호 · emptyDir) |
 | 2026-12-02 | **운영 구성 세팅**: Actuator·Flyway·graceful shutdown, `k8s/prod`(RDS·External Secrets·HPA·PDB), Terraform(`infra/terraform`), ArgoCD, GitHub Actions OIDC CI/CD. 학습용 `aws/`·`k8s/eks`·프론트 CloudFormation 은 Terraform으로 대체 |
 | 2026-12-02 | **nginx 제거**: 로컬은 `npm start` proxy, AWS 화면은 S3 + CloudFront, `/api`는 CloudFront → ALB Gateway. 프론트 Dockerfile·nginx·compose·K8s 삭제, 백엔드 CORS를 `WebConfig` + `app.cors.allowed-origins`로 이동 |

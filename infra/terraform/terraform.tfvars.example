@@ -12,6 +12,8 @@ db_deletion_protection = true
 # 알람 받을 이메일
 alarm_email = ""
 
-# 도메인이 있으면 (없으면 비워 두기)
-domain_name    = ""
+# 도메인 (테넌트 도메인까지 모두, 첫 번째가 대표). 없으면 [] 로 두기
+# 도메인별 스키마는 k8s/prod/configmap.yaml 의 TENANT_MAPPING 과 짝을 맞추세요
+domain_names   = []
+# domain_names = ["board.example.com", "a.board.example.com", "b.board.example.com"]
 hosted_zone_id = ""

@@ -59,6 +59,8 @@ spec:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=75"
           envFrom:
+            - configMapRef:
+                name: kkn-board-api-config   # 도메인별 스키마 매핑
             - secretRef:
                 name: kkn-board-api-secret   # External Secrets가 만든 Secret
           lifecycle:
