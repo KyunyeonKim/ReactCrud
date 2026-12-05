@@ -1,29 +1,36 @@
 package com.boardback.boardback.tenant;
 
-import org.hibernate.MultiTenancyStrategy;
-import org.hibernate.cfg.AvailableSettings;
+import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.Ordered;
 
 import javax.sql.DataSource;
 
-/** 도메인별 스키마(멀티테넌트) 설정: Hibernate SCHEMA 전략 + /api 필터 */
+/**
+ * 도메인별 스키마(멀티테넌트) 설정
+ *  1) HikariCP 커넥션 풀 (spring.datasource.* 설정 그대로 사용)
+ *  2) 그 풀을 TenantAwareDataSource로 감싸서 MyBatis·Flyway·헬스체크가 쓰게 함 (@Primary)
+ *  3) /api/* 요청마다 Host → 스키마를 정하는 TenantFilter
+ */
 @Configuration
 public class TenancyConfig {
 
     @Bean
-    public HibernatePropertiesCustomizer tenancyHibernateCustomizer(DataSource dataSource) {
-        return props -> {
-            props.put(AvailableSettings.MULTI_TENANT, MultiTenancyStrategy.SCHEMA);
-            props.put(AvailableSettings.MULTI_TENANT_CONNECTION_PROVIDER,
-                    new SchemaMultiTenantConnectionProvider(dataSource));
-            props.put(AvailableSettings.MULTI_TENANT_IDENTIFIER_RESOLVER,
-                    new TenantIdentifierResolver());
-        };
+    @ConfigurationProperties("spring.datasource.hikari")
+    public HikariDataSource hikariDataSource(DataSourceProperties properties) {
+        return properties.initializeDataSourceBuilder().type(HikariDataSource.class).build();
+    }
+
+    @Bean
+    @Primary
+    public DataSource dataSource(HikariDataSource hikariDataSource) {
+        return new TenantAwareDataSource(hikariDataSource);
     }
 
     @Bean

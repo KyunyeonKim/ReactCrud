@@ -2,10 +2,11 @@
 
 # 🗂️ kkn-board-api
 
-**kkn-board 게시판의 백엔드** · Spring Boot + MySQL 게시판 CRUD API
+**kkn-board 게시판의 백엔드** · Spring Boot + MyBatis + MySQL 게시판 CRUD API
 
 ![Java](https://img.shields.io/badge/Java-11-007396?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-2.7-6DB33F?logo=springboot&logoColor=white)
+![MyBatis](https://img.shields.io/badge/MyBatis-2.3-DC382D)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-kustomize-326CE5?logo=kubernetes&logoColor=white)
@@ -379,7 +380,7 @@ flowchart LR
 
 **동작 순서**
 1. `TenantFilter`가 `/api/*` 요청의 Host를 보고 스키마를 정함 (`TENANT_MAPPING`)
-2. Hibernate **SCHEMA 멀티테넌시**: 커넥션을 꺼낼 때 그 스키마로 전환 (`setCatalog`) — 커넥션 풀은 하나
+2. `TenantAwareDataSource`: 커넥션을 꺼낼 때 그 스키마로 전환 (`setCatalog`) — 커넥션 풀은 하나, MyBatis SQL은 스키마 없이 `FROM board`
 3. 앱이 켜질 때 `TenantFlywayMigrator`가 **스키마마다** `db/migration` 적용 → 스키마·테이블 자동 생성
 4. `/actuator` 헬스체크는 테넌트와 무관
 
@@ -427,7 +428,7 @@ curl localhost:8080/api/board                            # 기본 스키마 (boa
 | `tenant/TenantRegistry.java` | `TENANT_MAPPING` 파싱, 호스트 → 스키마, 스키마 이름 검증 |
 | `tenant/TenantFilter.java` | `/api/*` 요청마다 테넌트 결정, 모르는 도메인 404 |
 | `tenant/TenantContext.java` | 요청 처리 중 테넌트 보관 (ThreadLocal) |
-| `tenant/SchemaMultiTenantConnectionProvider.java` · `TenantIdentifierResolver.java` · `TenancyConfig.java` | Hibernate SCHEMA 멀티테넌시 연결 |
+| `tenant/TenantAwareDataSource.java` · `TenancyConfig.java` | 커넥션 풀(HikariCP)을 감싸 요청마다 스키마 전환 |
 | `tenant/TenantFlywayMigrator.java` | 스키마별 Flyway 마이그레이션 |
 | `k8s/initdb/01-grant-tenant-schemas.sh` | 로컬 MySQL: 앱 계정에 `board_*` 스키마 권한 (Docker·로컬 K8s 공용) |
 | `deploy/tenants/<테넌트>.yaml` · `deploy/chart/` · `infra/argocd/kkn-board-tenants.yaml` | 운영: 테넌트별 Deployment·노드풀 |

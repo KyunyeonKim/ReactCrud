@@ -121,3 +121,4 @@ AWS 접근은 키 없이 GitHub OIDC · EKS Pod Identity. 자세한 표는 백�
 | 2026-12-02 | **운영 구성 세팅**: Actuator·Flyway·graceful shutdown, `k8s/prod`(RDS·External Secrets·HPA·PDB), Terraform(`infra/terraform`), ArgoCD, GitHub Actions OIDC CI/CD. 학습용 `aws/`·`k8s/eks`·프론트 CloudFormation 은 Terraform으로 대체 |
 | 2026-12-02 | **nginx 제거**: 로컬은 `npm start` proxy, AWS 화면은 S3 + CloudFront, `/api`는 CloudFront → ALB Gateway. 프론트 Dockerfile·nginx·compose·K8s 삭제, 백엔드 CORS를 `WebConfig` + `app.cors.allowed-origins`로 이동 |
 | 2026-12-05 | **테넌트별 배포**: Helm 차트 1개(`deploy/chart`) + `deploy/tenants/*.yaml` → ArgoCD ApplicationSet이 테넌트마다 Deployment·HPA·HTTPRoute·전용 NodePool 생성. `k8s/prod` 대체. 배포 실습 가이드(`docs/DEPLOY_GUIDE.md`), `teardown.sh` |
+| 2026-12-05 | **JPA → MyBatis 전환**: `BoardMapper`(인터페이스) + `mapper/BoardMapper.xml`(SQL), 테넌트 스키마 전환을 Hibernate 대신 `TenantAwareDataSource`(setCatalog)로, 없는 글 404, 기본 DB URL `sys` → `boarddb` |

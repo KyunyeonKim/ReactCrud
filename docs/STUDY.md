@@ -26,6 +26,7 @@
 16. [강의 노트 개념 지도 (도커·쿠버네티스 노트 ↔ kkn-board)](#16-강의-노트-개념-지도)
 17. [멀티테넌트: 도메인별 DB 스키마](#17-멀티테넌트-도메인별-db-스키마)
 18. [테넌트별 배포: 차트 1개, Pod·노드는 따로](#18-테넌트별-배포-차트-1개-pod노드는-따로)
+19. [MyBatis: SQL을 직접 쓰는 방식](#19-mybatis-sql을-직접-쓰는-방식)
 
 ---
 
@@ -191,7 +192,7 @@ sequenceDiagram
 **Flyway (스키마 버전 관리).** 테이블 구조를 SQL 파일로 버전을 매겨 관리합니다.
 - `V1__create_board.sql` → 다음 변경은 `V2__add_created_at.sql` 처럼 추가합니다.
 - 앱이 켜질 때 아직 적용 안 된 버전만 순서대로 실행합니다.
-- Hibernate는 `ddl-auto=validate`로 **검사만** 하고 테이블을 바꾸지 않습니다. 운영 DB를 앱이 마음대로 바꾸는 사고를 막습니다.
+- 앱(MyBatis)은 SQL만 실행하고 테이블 구조는 바꾸지 않습니다. 구조 변경은 항상 Flyway 파일로만 → 운영 DB를 앱이 마음대로 바꾸는 사고를 막습니다.
 
 📁 `src/main/resources/db/migration/`, `application.properties`
 
@@ -338,7 +339,7 @@ flowchart LR
 6. GitHub Actions는 AWS 키 없이 어떻게 ECR에 푸시하나요? → 9장 OIDC
 7. 잘못된 버전이 배포됐어요. 가장 빠르게 되돌리는 방법은? → 11장
 8. readiness와 liveness의 차이는? 둘 다 실패하면 각각 무슨 일이 생기나요? → 3장
-9. `ddl-auto=update` 대신 Flyway를 쓰는 이유는? → 8장
+9. 테이블 구조를 앱이 아니라 Flyway 파일로 관리하는 이유는? → 8장
 10. Terraform을 왜 두 번 apply 하나요? → 10장
 
 ---
@@ -455,8 +456,8 @@ a.board.com 접속
  → 내부 ALB → Spring
  → TenantFilter: Host "a.board.com" → TENANT_MAPPING 에서 "board_a"
  → TenantContext(ThreadLocal)에 board_a 저장
- → Hibernate가 세션을 열 때 TenantIdentifierResolver 에게 물어봄 → board_a
- → SchemaMultiTenantConnectionProvider 가 커넥션을 board_a 로 전환 (setCatalog)
+ → MyBatis가 SQL을 실행하려고 커넥션을 꺼냄
+ → TenantAwareDataSource 가 TenantContext(board_a)를 보고 커넥션을 board_a 로 전환 (setCatalog)
  → SELECT * FROM board  (= board_a.board)
  → 요청 끝나면 TenantContext 비움, 커넥션은 풀로 (HikariCP가 원래 스키마로 되돌림)
 ```
@@ -467,8 +468,8 @@ a.board.com 접속
 |---|---|---|
 | ThreadLocal | 요청(스레드)마다 따로 보관되는 변수 — 동시에 온 a, b 요청이 섞이지 않음 | `TenantContext.java` |
 | Servlet Filter | 컨트롤러보다 먼저 모든 요청을 거치는 관문 | `TenantFilter.java` |
-| Hibernate 멀티테넌시 (SCHEMA) | Hibernate가 세션마다 테넌트를 물어보고 그에 맞는 커넥션을 받음 | `TenancyConfig.java` |
-| 커넥션 풀 공유 | 테넌트마다 풀을 만들지 않고 하나를 공유, 꺼낼 때 스키마만 전환 → DB 연결 수 절약 | `SchemaMultiTenantConnectionProvider.java` |
+| DataSource 감싸기 | 커넥션 풀을 `TenantAwareDataSource`로 감싸서 MyBatis·Flyway가 모르게 스키마 전환 | `TenancyConfig.java` |
+| 커넥션 풀 공유 | 테넌트마다 풀을 만들지 않고 하나를 공유, 꺼낼 때 스키마만 전환 → DB 연결 수 절약 | `TenantAwareDataSource.java` |
 | 스키마별 마이그레이션 | 같은 SQL을 모든 스키마에 → 테이블 구조 항상 동일, 새 테넌트는 자동 생성 | `TenantFlywayMigrator.java` |
 | Host 헤더 신뢰 | 운영은 CloudFront가 넘긴 Host만, 로컬 개발 서버 프록시일 때만 `X-Forwarded-Host` | `TENANT_TRUST_FORWARDED_HOST` |
 | 입력 검증 | 스키마 이름은 영문·숫자·`_`만 → SQL 주입 방지 | `TenantRegistry.java` |
@@ -513,3 +514,32 @@ a.board.com 접속
 - 테넌트 b를 추가하려면 어떤 파일 2개를 바꾸나? (`deploy/tenants/b.yaml`, `terraform.tfvars` 의 `domain_names`)
 - a Pod가 main 노드에 올라가지 않는 이유는? (nodeSelector)
 - main Pod가 a 노드에 올라가지 않는 이유는? (테인트 — 톨러레이션이 없음)
+
+---
+
+## 19. MyBatis: SQL을 직접 쓰는 방식
+
+> 📁 `mapper/BoardMapper.java`, `src/main/resources/mapper/BoardMapper.xml`, `entity/Board.java`, `application.properties`(mybatis.*)
+
+| | JPA (예전) | MyBatis (지금) |
+|---|---|---|
+| SQL | 자동 생성 (`findAll()`) | **XML에 직접 작성** |
+| 테이블 ↔ 객체 | `@Entity` · `@Column` | `resultType="Board"` + 언더스코어→카멜 자동 변환 |
+| 조회 메서드 | `JpaRepository` 상속 | `@Mapper` 인터페이스 메서드 = XML의 `id` |
+| 새 번호 받기 | `save()` 후 자동 | `useGeneratedKeys="true" keyProperty="no"` |
+
+**흐름:** `BoardController` → `BoardService` → `BoardMapper.findAll()` → `BoardMapper.xml`의 `<select id="findAll">` 실행 → `Board` 목록
+
+**새 쿼리 추가 연습 (제목 검색)**
+1. `BoardMapper.java`에 `List<Board> searchByTitle(String keyword);`
+2. `BoardMapper.xml`에
+   ```xml
+   <select id="searchByTitle" resultType="Board">
+       SELECT no, type, title, contents, member_no FROM board
+       WHERE title LIKE CONCAT('%', #{keyword}, '%')
+   </select>
+   ```
+3. Service·Controller에 메서드 추가 (`GET /api/board/search?keyword=`)
+
+⚠️ 값은 항상 `#{}` (안전한 바인딩). `${}`는 문자열을 그대로 붙여서 SQL 인젝션 위험이 있어요.
+💡 실행되는 SQL 보기: `SQL_LOG_LEVEL=debug` 로 실행.
