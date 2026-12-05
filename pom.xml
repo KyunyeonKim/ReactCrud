@@ -9,9 +9,9 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.boardback</groupId>
-    <artifactId>boardback</artifactId>
+    <artifactId>kkn-board-api</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>boardback</name>
+    <name>kkn-board-api</name>
     <description>boardback</description>
     <properties>
         <java.version>11</java.version>

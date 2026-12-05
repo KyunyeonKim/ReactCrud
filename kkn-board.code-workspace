@@ -1,7 +1,7 @@
 {
   "folders": [
     { "name": "kkn-board-api (Spring)", "path": "." },
-    { "name": "kkn-board-web (React)", "path": "../reactcrudpront" }
+    { "name": "kkn-board-web (React)", "path": "../kkn-board-web" }
   ],
   "launch": {
     "version": "0.2.0",
