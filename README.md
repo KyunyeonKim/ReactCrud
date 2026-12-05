@@ -265,7 +265,7 @@ flowchart LR
 | 🌍 입구 | Route 53 · CloudFront · **WAF** · ACM | 도메인 · HTTPS · 공격/봇 차단 · 요청 수 제한 |
 | ⚛️ 화면 | **S3** (비공개, OAC) | 서버 없음, CloudFront만 읽을 수 있음, 버전 관리로 롤백 |
 | 🚪 API 입구 | **내부 ALB** (Gateway API) + CloudFront **VPC origin** | ALB가 인터넷에 안 보임 → API 직접 공격 불가 |
-| 🍃 앱 | **EKS Auto Mode**, Pod 2~6 (HPA), PDB, AZ 분산 | 트래픽 따라 확장, 업데이트·장애 중에도 무중단 |
+| 🍃 앱 | **EKS Auto Mode**, Pod 2~6 (HPA), PDB, AZ 분산, 노드 분산(안티 어피니티) | 트래픽 따라 확장, 업데이트·장애 중에도 무중단 |
 | 🐬 DB | **RDS MySQL Multi-AZ**, 백업 7일, 암호화 | 자동 백업·복구, AZ 장애 시 자동 전환 |
 | 🔐 비밀 | **Secrets Manager** → External Secrets | 비밀번호가 Git · 코드 · Terraform state 어디에도 없음 |
 | 🚀 배포 | GitHub Actions(**OIDC**) → ECR → **ArgoCD** | 액세스 키 없음, Git = 운영 상태, Git으로 롤백 |
@@ -340,7 +340,7 @@ terraform apply                                   # 1차: VPC · EKS · RDS · E
 | RDS 알람 → SNS → 이메일 | `infra/terraform/monitoring.tf` |
 | 내부 ALB Gateway · SecretStore | `infra/k8s-platform/*.yaml` |
 | ArgoCD 앱 | `infra/argocd/kkn-board-api-prod.yaml` |
-| 운영 Pod · HPA · PDB · 라우트 · ExternalSecret | `k8s/prod/*.yaml` |
+| 운영 Pod · HPA · PDB · AZ 분산 · 안티 어피니티 · arm64 선호 · 읽기 전용 파일시스템(emptyDir /tmp) · 라우트 · ExternalSecret | `k8s/prod/*.yaml` |
 | Actuator 프로브 · graceful shutdown · Flyway | `pom.xml` · `application.properties` · `db/migration/` |
 | non-root 실행 | `Dockerfile` |
 | CI / CD | `.github/workflows/ci.yml` · `cd.yml` |

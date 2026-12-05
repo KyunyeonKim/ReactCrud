@@ -23,6 +23,7 @@
 13. [보안과 모니터링](#13-보안과-모니터링)
 14. [용어 사전](#14-용어-사전)
 15. [스스로 점검하기](#15-스스로-점검하기)
+16. [강의 노트 개념 지도 (도커·쿠버네티스 노트 ↔ kkn-board)](#16-강의-노트-개념-지도)
 
 ---
 
@@ -337,3 +338,94 @@ flowchart LR
 8. readiness와 liveness의 차이는? 둘 다 실패하면 각각 무슨 일이 생기나요? → 3장
 9. `ddl-auto=update` 대신 Flyway를 쓰는 이유는? → 8장
 10. Terraform을 왜 두 번 apply 하나요? → 10장
+
+---
+
+## 16. 강의 노트 개념 지도
+
+「개발자를 위한 쉬운 도커」·「그림으로 배우는 쿠버네티스」 강의 노트(`docker_k8s_study_notes.md`)의 개념을 **kkn-board 어디에 썼는지 / 왜 안 썼는지**로 짝지은 표입니다.
+✅ = 적용, ➖ = 이 프로젝트엔 불필요 (이유 적음), 🔧 = 운영 중 명령으로 쓰는 것
+
+### 16-1. 애플리케이션 외부 노출 (노트 9장)
+
+| 개념 | 한 줄 | kkn-board |
+|---|---|---|
+| port-forward | 내 PC ↔ 파드 임시 연결 | ✅ 로컬 K8s에서 `kubectl port-forward svc/kkn-board-api 8080:8080`, ArgoCD 화면 열기 |
+| HostPort / hostNetwork | 노드 포트를 파드에 직접 연결 | ➖ 파드 위치를 알아야 하고 포트 충돌 → 실서비스 부적합 |
+| NodePort | 모든 노드에 30000번대 포트 | ➖ 예전 프론트 로컬 K8s(30080)에서 썼다가 nginx 제거로 삭제 |
+| LoadBalancer | 서비스마다 외부 IP | ➖ 서비스마다 로드밸런서 비용 → Gateway 하나로 대체 |
+| ExternalName | 서비스 이름 → 외부 도메인 | ➖ RDS 주소는 Secrets Manager의 URL로 전달 (대안: `kkn-board-db` ExternalName → RDS 엔드포인트로 로컬과 이름 통일 가능) |
+| ClusterIP | 기본 타입, 내부 통신 | ✅ `kkn-board-api` Service — `k8s/prod/api.yaml` |
+| Headless (`clusterIP: None`) | 파드별 IP·도메인 | ✅ 로컬 MySQL StatefulSet용 — `k8s/10-kkn-board-db.yaml` |
+| Endpoints | 서비스의 실제 목적지 목록 | ✅ 자동 생성 (readiness 실패 Pod는 여기서 빠짐) |
+| Ingress | 경로별로 나누는 규칙 | ➖ Ingress NGINX 은퇴(2026.3) → Gateway API 사용 |
+| **Gateway API** | GatewayClass → Gateway → HTTPRoute | ✅ `infra/k8s-platform/00·10`, `k8s/prod/httproute.yaml` (내부 ALB) |
+| 라벨 vs 애너테이션 | 고르는 이름표 vs 도구용 메모 | ✅ `app: kkn-board-api` 라벨로 Service·HPA·PDB·어피니티가 Pod를 찾음 |
+
+### 16-2. 볼륨 (노트 10장)
+
+| 개념 | 한 줄 | kkn-board |
+|---|---|---|
+| **emptyDir** | 파드 수명 동안의 임시 공간 | ✅ `/tmp` — 루트 파일시스템을 읽기 전용으로 잠그고 Tomcat 임시 파일만 여기에 (`k8s/prod/api.yaml`, `k8s/20-…`) |
+| hostPath | 노드 디렉터리 연결 | ➖ 노드에 묶이고 보안 위험, EKS Auto Mode 노드는 AWS가 관리 |
+| NFS | 여러 파드가 공유 | ➖ 공유 파일이 없음 (필요하면 EKS에선 EFS) |
+| PV / PVC | 저장소(관리자) ↔ 요청(개발자) 분리 | ✅ 로컬 MySQL — PVC 1Gi |
+| StorageClass | PVC만 내면 PV 자동 생성 | ✅ 로컬은 Docker Desktop 기본 StorageClass. 운영은 DB가 RDS라 PV 불필요 |
+| volumeClaimTemplates | StatefulSet 파드별 PVC | ✅ `k8s/10-kkn-board-db.yaml` |
+| accessModes / reclaimPolicy | RWO·RWX / Retain·Delete | ✅ RWO 사용. 운영 데이터는 RDS 자동 백업 7일 + 삭제 시 최종 스냅샷 |
+
+### 16-3. 노드 관리 (노트 11장)
+
+| 개념 | 한 줄 | kkn-board |
+|---|---|---|
+| cordon / drain | 노드를 비우고 점검 | 🔧 Auto Mode는 노드 교체를 AWS가 하면서 drain 수행 → **PDB(`minAvailable: 1`)가 지켜 줌**. 수동 점검 시 `kubectl drain <노드> --ignore-daemonsets` |
+| nodeName | 노드 이름으로 바로 배치 | ➖ 노드가 수시로 바뀌는 Auto Mode에선 금물 |
+| label + nodeSelector | 레이블이 같은 노드만 | ➖ 정확히 일치만 가능 → 아래 어피니티로 대체 |
+| **노드 어피니티** (required / preferred) | 필수·선호 조건으로 노드 고르기 | ✅ **선호(preferred) arm64** — 더 싼 Graviton 우선, 없으면 amd64 (`k8s/prod/api.yaml`) |
+| taints / tolerations | 노드가 파드를 거부 | ➖ 직접 걸진 않음. Auto Mode `system` 노드풀에 걸린 테인트 덕분에 우리 앱은 `general-purpose` 노드로 감 |
+
+### 16-4. 파드 관리 (노트 12장)
+
+| 개념 | 한 줄 | kkn-board |
+|---|---|---|
+| 파드 레이블 | 파드를 고르는 기준 | ✅ `app: kkn-board-api` |
+| 정적 파드 | kubelet이 직접 띄움 | ➖ 컨트롤 플레인은 EKS가 관리 |
+| restartPolicy | 끝났을 때 다시 시작할지 | ✅ Deployment 기본값 `Always` (CrashLoopBackOff는 알람·로그로 확인) |
+| **Probe** (startup · liveness · readiness) | 재시작할지 / 트래픽 보낼지 | ✅ Actuator `/actuator/health/liveness·readiness` + ALB 헬스체크도 readiness |
+| **Init 컨테이너** | 본 컨테이너 전 사전 작업 | ✅ 로컬 K8s `wait-for-db` (MySQL 준비 대기). 운영은 RDS가 항상 떠 있어 startupProbe로 충분 |
+| 사이드카 / 앰배서더 / 어댑터 | 보조 컨테이너 패턴 | ➖ 로그·지표 수집은 CloudWatch 에이전트(DaemonSet)가 노드 단위로 처리 |
+| **파드 안티 어피니티** | 같은 앱 Pod를 다른 노드로 | ✅ 선호(preferred), `topologyKey: kubernetes.io/hostname` (`k8s/prod/api.yaml`) |
+| 파드 어피니티 | 특정 Pod 옆에 두기 | ➖ 함께 붙어야 할 캐시 등 없음 |
+| **토폴로지 분배** | 구역마다 Pod 고르게 | ✅ `topology.kubernetes.io/zone`, `maxSkew: 1` (AZ 장애 대비) |
+
+### 16-5. AKS vs EKS (노트 13장)
+
+| 노트 항목 | kkn-board 선택 |
+|---|---|
+| 노드까지 맡기는 모드 | ✅ **EKS Auto Mode** (`infra/terraform/eks.tf`) |
+| 파드가 클라우드 권한 쓰기 | ✅ **EKS Pod Identity** (External Secrets · CloudWatch) — IRSA 아님 |
+| 로드밸런서 / 인그레스 | ✅ Auto Mode 내장 ALB 컨트롤러 + **Gateway API** |
+| 블록 스토리지 | ➖ 운영 DB가 RDS라 EBS PV 없음 |
+| 이미지 저장소 | ✅ ECR (불변 태그 · 스캔) |
+| 모니터링 | ✅ CloudWatch Container Insights |
+| 비밀 값 보관 | ✅ Secrets Manager (External Secrets로 동기화) |
+| 사용자 인증 | ✅ IAM + Access Entry (`enable_cluster_creator_admin_permissions`) |
+| VPC CNI 서브넷 IP 소진 주의 | ✅ private 서브넷을 `/23`(약 500개 IP) × 2로 넉넉히 (`vpc.tf`) |
+| 컨트롤 플레인 요금 $0.10/시간 | ⚠️ 켜 두면 월 약 $73 + 노드·NAT·RDS → 안 쓸 때 `terraform destroy` |
+
+### 16-6. 도커 노트 (1~8장)
+
+| 개념 | kkn-board |
+|---|---|
+| 이미지 · 컨테이너 · 레이어 | ✅ `Dockerfile` 멀티 스테이지 (Maven 빌드 → JRE 실행) |
+| 캐싱 빌드 (잘 안 바뀌는 파일 먼저) | ✅ `pom.xml` 먼저 복사 → `dependency:go-offline` → 소스 복사 |
+| `.dockerignore` | ✅ `target`, `.git`, 비밀 파일 제외 |
+| 도커 네트워크 · DNS | ✅ compose 기본 네트워크에서 `kkn-board-db` 이름으로 접속 |
+| 포트포워딩 `-p` | ✅ 8080(API), 3307(DB — 로컬 MySQL 3306과 충돌 피함) |
+| 볼륨 (DB 데이터 보존) | ✅ `mysql-data` 볼륨 (`down -v` 하면 삭제) |
+| 환경 변수로 설정 분리 | ✅ `SPRING_DATASOURCE_*`, `CORS_ALLOWED_ORIGINS` |
+| 리소스 제한 · JVM 힙 | ✅ K8s `resources` + `-XX:MaxRAMPercentage=75` |
+| Nginx 프록시 (3 Tier) | ➖ 2026-12-02 제거 → CloudFront + Gateway가 대신 |
+| DB 이중화 (Primary-Standby) | ✅ RDS **Multi-AZ** (대기 DB 자동 전환) |
+| GitHub Actions · Secret | ✅ `.github/workflows` — 다만 **Docker Hub 비밀번호 Secret 대신 OIDC**로 키 자체를 없앰 |
+

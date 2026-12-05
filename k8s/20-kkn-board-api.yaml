@@ -22,7 +22,7 @@ spec:
         app: kkn-board-api
     spec:
       initContainers:
-        # MySQL이 뜰 때까지 대기 (안 그러면 Spring이 기동 실패 후 재시작 반복)
+        # [Init 컨테이너] MySQL이 뜰 때까지 대기 → 끝나야 본 컨테이너 시작
         - name: wait-for-db
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z kkn-board-db 3306; do echo waiting for kkn-board-db; sleep 2; done"]
@@ -74,6 +74,15 @@ spec:
               memory: 384Mi
             limits:
               memory: 768Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}                        # [emptyDir] Tomcat 임시 파일용
 ---
 apiVersion: v1
 kind: Service

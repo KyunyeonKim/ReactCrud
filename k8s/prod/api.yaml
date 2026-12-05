@@ -19,13 +19,34 @@ spec:
         app: kkn-board-api
     spec:
       terminationGracePeriodSeconds: 40
-      topologySpreadConstraints:            # AZ에 골고루 분산 (AZ 장애 대비)
+      # [토폴로지 분배] AZ마다 Pod 수를 고르게 (AZ 하나가 죽어도 다른 AZ의 Pod가 응답)
+      topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
               app: kkn-board-api
+      affinity:
+        # [파드 안티 어피니티] 같은 앱 Pod끼리는 가능하면 다른 노드에 (노드 하나 장애 대비)
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: kkn-board-api
+        # [노드 어피니티 · 선호] 가능하면 Graviton(arm64) 노드 — 같은 성능에 더 저렴
+        # 이미지는 cd.yml에서 amd64·arm64 둘 다 빌드하므로 어느 노드든 실행 가능
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 50
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/arch
+                    operator: In
+                    values: ["arm64"]
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -68,6 +89,17 @@ spec:
               memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true      # 컨테이너 파일 변조 방지 (쓰기는 /tmp만)
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp                 # Tomcat 임시 파일 위치
+      volumes:
+        # [emptyDir] Pod가 살아 있는 동안만 쓰는 임시 공간 (Pod 삭제 시 함께 삭제)
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 apiVersion: v1
 kind: Service
