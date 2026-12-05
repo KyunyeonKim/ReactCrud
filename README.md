@@ -24,9 +24,8 @@
 2. [환경별 구조](#-환경별-구조)
 3. [파일별 책임](#-파일별-책임)
 4. [운영 인프라 (AWS)](#-운영-인프라-aws)
-5. [빠른 시작](#-빠른-시작)
-6. [API](#-api)
-7. [세팅 계획](#-세팅-계획)
+5. [API](#-api)
+6. [세팅 계획](#-세팅-계획)
 
 ---
 
@@ -349,23 +348,6 @@ terraform apply                                   # 1차: VPC · EKS · RDS · E
 ### 💰 비용 감각 (서울 리전, 대략)
 EKS 클러스터 · Auto Mode 노드 · NAT Gateway 2개 · RDS Multi-AZ · ALB · CloudFront/WAF → **월 수십만 원 수준**.
 공부용이면 `db_multi_az = false`, 안 쓸 때 `terraform destroy` (RDS는 `db_deletion_protection = false` 후).
-
----
-
-## 🚀 빠른 시작
-
-```bash
-# 1) 비밀값 파일 만들기 (처음 한 번 · 값 채우기)
-cp .env.example .env
-cp config/application.properties.example config/application.properties
-cp k8s/db-secret.env.example k8s/db-secret.env
-
-# 2) 백엔드 + DB 실행
-docker compose up -d --build
-curl http://localhost:8080/api/board
-
-# 3) 프론트(kkn-board-web)에서 npm install && npm start → http://localhost:3000
-```
 
 ---
 
