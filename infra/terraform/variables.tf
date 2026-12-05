@@ -13,6 +13,12 @@ variable "kubernetes_version" {
   default = "1.35"
 }
 
+variable "github_owner_id" {
+  description = "GitHub 계정 고유 ID (gh api users/<owner> --jq .id)"
+  type        = string
+  default     = "127073999"
+}
+
 variable "github_owner" {
   description = "GitHub 계정 (OIDC로 배포 권한을 줄 대상)"
   type        = string

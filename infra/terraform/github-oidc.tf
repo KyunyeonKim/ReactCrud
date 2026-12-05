@@ -6,9 +6,10 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 data "aws_iam_policy_document" "github_trust" {
+  # GitHub 레포 고유 ID (이름이 바뀌어도 그대로). gh api repos/<owner>/<repo> --jq .id
   for_each = {
-    api = "kkn-board-api"
-    web = "kkn-board-web"
+    api = { name = "kkn-board-api", id = "700335955" }
+    web = { name = "kkn-board-web", id = "701681970" }
   }
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -22,10 +23,17 @@ data "aws_iam_policy_document" "github_trust" {
       values   = ["sts.amazonaws.com"]
     }
     # main 브랜치에서 실행된 워크플로만 허용
+    # GitHub는 2026-07 이후 새로 만들거나 이름을 바꾼 레포에 "불변 ID" 형식 sub를 발급한다
+    #   예전: repo:<owner>/<repo>:ref:refs/heads/main
+    #   새것: repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/main
+    # 두 형식 모두 허용 (그 외 브랜치·PR은 여전히 거부)
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${each.value}:ref:refs/heads/main"]
+      values = [
+        "repo:${var.github_owner}/${each.value.name}:ref:refs/heads/main",
+        "repo:${var.github_owner}@${var.github_owner_id}/${each.value.name}@${each.value.id}:ref:refs/heads/main",
+      ]
     }
   }
 }
