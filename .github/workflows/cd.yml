@@ -4,6 +4,7 @@
 name: cd
 
 on:
+  workflow_dispatch:   # Actions 탭에서 수동 실행 (최초 배포·재배포)
   push:
     branches: [main]
     paths: ["src/**", "pom.xml", "Dockerfile"]
