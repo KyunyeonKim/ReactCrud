@@ -22,7 +22,7 @@ kubectl apply -f k8s-platform/00-gatewayclass.yaml
 kubectl wait --for=condition=Accepted gatewayclass/kkn-board-alb --timeout=180s
 kubectl apply -f k8s-platform/10-gateway.yaml -f k8s-platform/20-cluster-secret-store.yaml
 
-echo "▶ 4/5 ArgoCD 앱 등록 (k8s/prod 자동 배포)"
+echo "▶ 4/5 ArgoCD 등록 (공용 Secret + 테넌트별 ApplicationSet)"
 kubectl apply -f argocd/
 
 echo "▶ 5/5 ALB 주소 대기 → CloudFront /api 연결"

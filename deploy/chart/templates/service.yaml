@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kkn.name" . }}
+  labels:
+    {{- include "kkn.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "kkn.selectorLabels" . | nindent 4 }}
+  ports:
+    - port: 8080
+      targetPort: 8080

@@ -1,0 +1,33 @@
+# 기본값. 실제 값은 ../values-prod.yaml(공통) + ../tenants/<테넌트>.yaml(테넌트별)이 덮어씀
+
+tenant: main            # 테넌트 이름 (리소스 이름 접미사)
+schema: default         # DB 스키마. default = RDS 기본 DB(boarddb)
+host: ""                # 이 테넌트의 도메인. 비우면 모든 호스트를 받는 기본 라우트
+
+image:
+  repository: kkn-board-api
+  tag: latest
+
+replicas:
+  min: 2                # HPA 최소 Pod 수
+  max: 6                # HPA 최대 Pod 수
+  cpuTarget: 70         # CPU 사용률 목표 (%)
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+# 테넌트 전용 노드풀 (EKS Auto Mode NodePool)
+#  enabled: true  → 이 테넌트 Pod만 올라가는 전용 노드 (테인트 + nodeSelector), Pod가 늘면 노드도 늘어남
+#  enabled: false → 공용 general-purpose 노드 사용
+nodePool:
+  enabled: false
+  cpuLimit: "16"        # 이 테넌트 노드들의 vCPU 합계 상한 (비용 상한)
+  capacityType: on-demand   # spot 으로 바꾸면 더 싸지만 중단될 수 있음
+
+gateway:
+  name: kkn-board-gateway
+  listener: http

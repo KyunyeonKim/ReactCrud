@@ -25,6 +25,7 @@
 15. [스스로 점검하기](#15-스스로-점검하기)
 16. [강의 노트 개념 지도 (도커·쿠버네티스 노트 ↔ kkn-board)](#16-강의-노트-개념-지도)
 17. [멀티테넌트: 도메인별 DB 스키마](#17-멀티테넌트-도메인별-db-스키마)
+18. [테넌트별 배포: 차트 1개, Pod·노드는 따로](#18-테넌트별-배포-차트-1개-pod노드는-따로)
 
 ---
 
@@ -73,7 +74,7 @@ sequenceDiagram
 📁 `docker-compose.yml`, `.env`(비밀번호, Git 제외)
 
 **non-root 실행.** 컨테이너 안에서 관리자(root)가 아닌 일반 사용자로 실행합니다. 뚫려도 피해가 작아집니다.
-📁 `Dockerfile`의 `USER 1000`, `k8s/prod/api.yaml`의 `runAsNonRoot`
+📁 `Dockerfile`의 `USER 1000`, `deploy/chart/templates/deployment.yaml`의 `runAsNonRoot`
 
 ---
 
@@ -84,13 +85,13 @@ sequenceDiagram
 | 리소스 | 비유 | 하는 일 | 📁 |
 |---|---|---|---|
 | **Pod** | 상자 하나 | 컨테이너가 실제로 도는 단위 | — |
-| **Deployment** | 상자 공장 | "Pod를 항상 N개 유지해" + 무중단 교체 | `k8s/prod/api.yaml` |
-| **Service** | 대표 전화번호 | Pod가 바뀌어도 고정된 주소 `kkn-board-api:8080` | `k8s/prod/api.yaml` |
-| **Namespace** | 사무실 층 | 리소스 묶음 `kkn-board` | `k8s/prod/namespace.yaml` |
-| **ConfigMap / Secret** | 설정 쪽지 / 금고 | 환경변수로 주입 | `k8s/prod/external-secret.yaml` |
+| **Deployment** | 상자 공장 | "Pod를 항상 N개 유지해" + 무중단 교체 | `deploy/chart/templates/deployment.yaml` |
+| **Service** | 대표 전화번호 | Pod가 바뀌어도 고정된 주소 `kkn-board-api:8080` | `deploy/chart/templates/deployment.yaml` |
+| **Namespace** | 사무실 층 | 리소스 묶음 `kkn-board` | `infra/k8s-platform/10-gateway.yaml` |
+| **ConfigMap / Secret** | 설정 쪽지 / 금고 | 환경변수로 주입 | `deploy/shared/external-secret.yaml` |
 | **StatefulSet + PVC** | 이름표 붙은 상자 + 전용 서랍 | DB처럼 데이터가 남아야 하는 것 (로컬용) | `k8s/10-kkn-board-db.yaml` |
-| **HPA** | 자동 인원 조절 | CPU 70% 넘으면 Pod 늘림 (2~6개) | `k8s/prod/hpa.yaml` |
-| **PDB** | 최소 근무 인원 | 업데이트 중에도 최소 1개 유지 | `k8s/prod/pdb.yaml` |
+| **HPA** | 자동 인원 조절 | CPU 70% 넘으면 Pod 늘림 (2~6개) | `deploy/chart/templates/hpa.yaml` |
+| **PDB** | 최소 근무 인원 | 업데이트 중에도 최소 1개 유지 | `deploy/chart/templates/pdb.yaml` |
 
 **프로브 (건강검진)**
 
@@ -103,7 +104,7 @@ sequenceDiagram
 **무중단 배포 (RollingUpdate).** `maxUnavailable: 0`, `maxSurge: 1`로 설정하면 새 Pod 하나가 준비된 다음에 옛 Pod 하나를 내립니다. 그래서 배포 중에도 항상 2개 이상이 응답합니다.
 
 **kustomize.** 같은 yaml을 환경별로 조금씩 바꿔 쓰는 도구입니다. 운영의 이미지 주소·태그는 `kustomization.yaml`의 `images:`에서 바꿉니다.
-📁 `k8s/kustomization.yaml`(로컬), `k8s/prod/kustomization.yaml`(운영)
+📁 `k8s/kustomization.yaml`(로컬), `deploy/values-prod.yaml`(운영)
 
 ---
 
@@ -115,7 +116,7 @@ sequenceDiagram
 |---|---|---|---|
 | **GatewayClass** | "어느 회사 신호등을 쓸지" | 플랫폼 | `infra/k8s-platform/00-gatewayclass.yaml` |
 | **Gateway** | 교차로 하나 = **ALB 1개** | 플랫폼 | `infra/k8s-platform/10-gateway.yaml` |
-| **HTTPRoute** | "`/api`는 저쪽으로" 표지판 | 앱 팀 | `k8s/prod/httproute.yaml` |
+| **HTTPRoute** | "`/api`는 저쪽으로" 표지판 | 앱 팀 | `deploy/chart/templates/httproute.yaml` |
 
 **왜 나눠?** 인프라 담당은 입구(ALB)만, 앱 개발자는 자기 경로 규칙만 관리하면 됩니다. 서로의 설정을 건드릴 일이 없습니다.
 
@@ -214,7 +215,7 @@ flowchart LR
 - **ephemeral + write-only:** 비밀번호가 Terraform 실행 중에만 메모리에 있다가 RDS와 Secrets Manager에 전달됩니다. **state 파일에도 남지 않습니다.**
   📁 `infra/terraform/rds.tf`, `secrets.tf`
 - **External Secrets Operator:** Secrets Manager의 값을 K8s Secret으로 자동 복사합니다(1시간마다 갱신). yaml에는 "어디서 가져올지"만 있고 값은 없습니다.
-  📁 `k8s/prod/external-secret.yaml`, `infra/k8s-platform/20-cluster-secret-store.yaml`
+  📁 `deploy/shared/external-secret.yaml`, `infra/k8s-platform/20-cluster-secret-store.yaml`
 
 ### AWS 키 없이 인증하기
 
@@ -261,11 +262,11 @@ flowchart LR
 ```mermaid
 flowchart LR
     M["main 머지"] --> B["이미지 빌드<br/>태그 = 커밋 해시"] --> E[("ECR")]
-    B --> T["k8s/prod 태그 수정 커밋"] --> A["ArgoCD 감지"] --> K["EKS 배포"]
+    B --> T["deploy/values-prod.yaml 태그 수정 커밋"] --> A["ArgoCD 감지"] --> K["EKS 배포"]
 ```
 
 - **커밋 해시 태그 + IMMUTABLE:** 이미지 이름만 보고 어떤 코드인지 알 수 있고, 같은 태그로 덮어쓸 수 없습니다.
-- **롤백:** 문제가 생기면 `k8s/prod/kustomization.yaml`의 태그를 이전 값으로 되돌리는 커밋 하나면 ArgoCD가 되돌립니다.
+- **롤백:** 문제가 생기면 `deploy/values-prod.yaml`의 태그를 이전 값으로 되돌리는 커밋 하나면 ArgoCD가 되돌립니다.
 - **selfHeal:** 누가 클러스터에서 손으로 바꿔도 Git 상태로 되돌립니다.
 
 ---
@@ -276,9 +277,9 @@ flowchart LR
 |---|---|---|
 | **Spring Actuator** | `/actuator/health`로 상태 확인. DB 조회 없이 가볍게 | `pom.xml`, `application.properties` |
 | **graceful shutdown** | 종료 신호가 오면 처리 중인 요청을 끝내고 내려감 (최대 20초) | `application.properties` |
-| **preStop sleep 10** | 로드밸런서가 이 Pod를 목록에서 빼는 동안 기다림 → 배포 중 에러 0 | `k8s/prod/api.yaml` |
+| **preStop sleep 10** | 로드밸런서가 이 Pod를 목록에서 빼는 동안 기다림 → 배포 중 에러 0 | `deploy/chart/templates/deployment.yaml` |
 | **CORS 설정 분리** | 허용 주소를 코드가 아닌 설정으로 (`localhost:3000`, `*.cloudfront.net`) | `config/WebConfig.java` |
-| **JVM 메모리** | 컨테이너 메모리의 75%만 쓰게 (`MaxRAMPercentage`) | `k8s/prod/api.yaml` |
+| **JVM 메모리** | 컨테이너 메모리의 75%만 쓰게 (`MaxRAMPercentage`) | `deploy/chart/templates/deployment.yaml` |
 | **AZ 분산** | Pod를 여러 AZ에 골고루 | `topologySpreadConstraints` |
 
 ---
@@ -356,18 +357,18 @@ flowchart LR
 | NodePort | 모든 노드에 30000번대 포트 | ➖ 예전 프론트 로컬 K8s(30080)에서 썼다가 nginx 제거로 삭제 |
 | LoadBalancer | 서비스마다 외부 IP | ➖ 서비스마다 로드밸런서 비용 → Gateway 하나로 대체 |
 | ExternalName | 서비스 이름 → 외부 도메인 | ➖ RDS 주소는 Secrets Manager의 URL로 전달 (대안: `kkn-board-db` ExternalName → RDS 엔드포인트로 로컬과 이름 통일 가능) |
-| ClusterIP | 기본 타입, 내부 통신 | ✅ `kkn-board-api` Service — `k8s/prod/api.yaml` |
+| ClusterIP | 기본 타입, 내부 통신 | ✅ `kkn-board-api` Service — `deploy/chart/templates/deployment.yaml` |
 | Headless (`clusterIP: None`) | 파드별 IP·도메인 | ✅ 로컬 MySQL StatefulSet용 — `k8s/10-kkn-board-db.yaml` |
 | Endpoints | 서비스의 실제 목적지 목록 | ✅ 자동 생성 (readiness 실패 Pod는 여기서 빠짐) |
 | Ingress | 경로별로 나누는 규칙 | ➖ Ingress NGINX 은퇴(2026.3) → Gateway API 사용 |
-| **Gateway API** | GatewayClass → Gateway → HTTPRoute | ✅ `infra/k8s-platform/00·10`, `k8s/prod/httproute.yaml` (내부 ALB) |
+| **Gateway API** | GatewayClass → Gateway → HTTPRoute | ✅ `infra/k8s-platform/00·10`, `deploy/chart/templates/httproute.yaml` (내부 ALB) |
 | 라벨 vs 애너테이션 | 고르는 이름표 vs 도구용 메모 | ✅ `app: kkn-board-api` 라벨로 Service·HPA·PDB·어피니티가 Pod를 찾음 |
 
 ### 16-2. 볼륨 (노트 10장)
 
 | 개념 | 한 줄 | kkn-board |
 |---|---|---|
-| **emptyDir** | 파드 수명 동안의 임시 공간 | ✅ `/tmp` — 루트 파일시스템을 읽기 전용으로 잠그고 Tomcat 임시 파일만 여기에 (`k8s/prod/api.yaml`, `k8s/20-…`) |
+| **emptyDir** | 파드 수명 동안의 임시 공간 | ✅ `/tmp` — 루트 파일시스템을 읽기 전용으로 잠그고 Tomcat 임시 파일만 여기에 (`deploy/chart/templates/deployment.yaml`, `k8s/20-…`) |
 | hostPath | 노드 디렉터리 연결 | ➖ 노드에 묶이고 보안 위험, EKS Auto Mode 노드는 AWS가 관리 |
 | NFS | 여러 파드가 공유 | ➖ 공유 파일이 없음 (필요하면 EKS에선 EFS) |
 | PV / PVC | 저장소(관리자) ↔ 요청(개발자) 분리 | ✅ 로컬 MySQL — PVC 1Gi |
@@ -382,7 +383,7 @@ flowchart LR
 | cordon / drain | 노드를 비우고 점검 | 🔧 Auto Mode는 노드 교체를 AWS가 하면서 drain 수행 → **PDB(`minAvailable: 1`)가 지켜 줌**. 수동 점검 시 `kubectl drain <노드> --ignore-daemonsets` |
 | nodeName | 노드 이름으로 바로 배치 | ➖ 노드가 수시로 바뀌는 Auto Mode에선 금물 |
 | label + nodeSelector | 레이블이 같은 노드만 | ➖ 정확히 일치만 가능 → 아래 어피니티로 대체 |
-| **노드 어피니티** (required / preferred) | 필수·선호 조건으로 노드 고르기 | ✅ **선호(preferred) arm64** — 더 싼 Graviton 우선, 없으면 amd64 (`k8s/prod/api.yaml`) |
+| **노드 어피니티** (required / preferred) | 필수·선호 조건으로 노드 고르기 | ✅ **선호(preferred) arm64** — 더 싼 Graviton 우선, 없으면 amd64 (`deploy/chart/templates/deployment.yaml`) |
 | taints / tolerations | 노드가 파드를 거부 | ➖ 직접 걸진 않음. Auto Mode `system` 노드풀에 걸린 테인트 덕분에 우리 앱은 `general-purpose` 노드로 감 |
 
 ### 16-4. 파드 관리 (노트 12장)
@@ -395,7 +396,7 @@ flowchart LR
 | **Probe** (startup · liveness · readiness) | 재시작할지 / 트래픽 보낼지 | ✅ Actuator `/actuator/health/liveness·readiness` + ALB 헬스체크도 readiness |
 | **Init 컨테이너** | 본 컨테이너 전 사전 작업 | ✅ 로컬 K8s `wait-for-db` (MySQL 준비 대기). 운영은 RDS가 항상 떠 있어 startupProbe로 충분 |
 | 사이드카 / 앰배서더 / 어댑터 | 보조 컨테이너 패턴 | ➖ 로그·지표 수집은 CloudWatch 에이전트(DaemonSet)가 노드 단위로 처리 |
-| **파드 안티 어피니티** | 같은 앱 Pod를 다른 노드로 | ✅ 선호(preferred), `topologyKey: kubernetes.io/hostname` (`k8s/prod/api.yaml`) |
+| **파드 안티 어피니티** | 같은 앱 Pod를 다른 노드로 | ✅ 선호(preferred), `topologyKey: kubernetes.io/hostname` (`deploy/chart/templates/deployment.yaml`) |
 | 파드 어피니티 | 특정 Pod 옆에 두기 | ➖ 함께 붙어야 할 캐시 등 없음 |
 | **토폴로지 분배** | 구역마다 Pod 고르게 | ✅ `topology.kubernetes.io/zone`, `maxSkew: 1` (AZ 장애 대비) |
 
@@ -479,3 +480,36 @@ a.board.com 접속
 3. 테넌트를 하나 추가하려면 어디를 바꾸나요? (ConfigMap 매핑 + Terraform 도메인 → 스키마는 자동 생성)
 4. 스키마 분리가 행(row) 분리보다 안전한 이유는?
 
+
+---
+
+## 18. 테넌트별 배포: 차트 1개, Pod·노드는 따로
+
+> 📁 `deploy/chart/`, `deploy/tenants/*.yaml`, `infra/argocd/kkn-board-tenants.yaml`
+
+17장의 멀티테넌트는 "앱 하나가 Host를 보고 스키마를 고른다"였습니다. 운영에서는 여기서 한 걸음 더 나가서 **테넌트마다 Pod 묶음과 노드를 따로** 둡니다.
+
+| 개념 | 비유 | 이 프로젝트 |
+|---|---|---|
+| **Helm 차트** | 붕어빵 틀 | `deploy/chart` — Deployment·Service·HPA·PDB·HTTPRoute·NodePool 틀 하나 |
+| **values 파일** | 팥·슈크림 | `deploy/tenants/a.yaml` — 테넌트 이름·도메인·스키마·Pod 수 |
+| **ApplicationSet** | 붕어빵 기계 | 값 파일마다 Application을 자동으로 찍어냄 (파일 추가 = 테넌트 추가) |
+| **NodePool** (Auto Mode·Karpenter) | 전용 작업장 | `nodePool.enabled: true` 면 그 테넌트 전용 노드 |
+| **테인트 + 톨러레이션** | "a팀 외 출입금지" 표지 + a팀 출입증 | 노드에 `kkn-board/tenant=a:NoSchedule`, a Pod만 톨러레이션 보유 |
+| **nodeSelector** | "a 작업장으로 가라" | a Pod는 a 노드에만 |
+
+**트래픽이 늘면 무슨 일이?**
+1. a 도메인 요청 증가 → `kkn-board-api-a` Pod CPU 상승
+2. a의 **HPA**가 Pod를 2 → 5개로 늘림
+3. 새 Pod가 올라갈 자리가 없음(Pending) → Auto Mode가 **a NodePool에만** 노드 추가
+4. 트래픽이 줄면 Pod 감소 → 빈 노드는 2분 뒤 정리(consolidation)
+5. 그동안 main 테넌트 Pod·노드는 전혀 영향 없음 (**noisy neighbor 차단**)
+
+**왜 "디플로이는 하나"인가?** 코드·이미지·차트·파이프라인은 하나라서, 머지 한 번이면 모든 테넌트가 같은 버전이 됩니다. 테넌트마다 다른 건 값 파일뿐입니다.
+
+**비용 주의:** 전용 노드는 최소 1대씩 생기므로 테넌트가 많으면 비쌉니다. 작은 테넌트는 `nodePool.enabled: false` 로 공용 노드를 쓰고, 큰 테넌트만 전용으로 두세요. `cpuLimit` 이 그 테넌트의 노드 비용 상한입니다.
+
+🔎 **점검 질문**
+- 테넌트 b를 추가하려면 어떤 파일 2개를 바꾸나? (`deploy/tenants/b.yaml`, `terraform.tfvars` 의 `domain_names`)
+- a Pod가 main 노드에 올라가지 않는 이유는? (nodeSelector)
+- main Pod가 a 노드에 올라가지 않는 이유는? (테인트 — 톨러레이션이 없음)

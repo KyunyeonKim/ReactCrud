@@ -1,4 +1,4 @@
-# Secrets Manager — External Secrets가 읽어서 K8s Secret으로 만듦 (k8s/prod/external-secret.yaml)
+# Secrets Manager — External Secrets가 읽어서 K8s Secret으로 만듦 (deploy/shared/external-secret.yaml)
 resource "aws_secretsmanager_secret" "rds_master" {
   name                    = "kkn-board/${var.environment}/rds-master"
   description             = "RDS 계정 (username/password)"

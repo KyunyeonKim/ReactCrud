@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kkn-board-api
+description: kkn-board 백엔드 — 테넌트(스키마) 하나당 이 차트를 한 번씩 배포 (ArgoCD ApplicationSet)
+type: application
+version: 0.1.0
+appVersion: "1.0"

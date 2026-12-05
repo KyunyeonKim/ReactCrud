@@ -1,5 +1,5 @@
-# main에 코드가 바뀌면: 이미지 빌드 → ECR 푸시(커밋 해시 태그) → k8s/prod 이미지 태그 갱신 커밋
-# → ArgoCD가 감지해서 EKS에 자동 배포
+# main에 코드가 바뀌면: 이미지 빌드 → ECR 푸시(커밋 해시 태그) → deploy/values-prod.yaml 이미지 태그 갱신 커밋
+# → ArgoCD가 감지해서 모든 테넌트(deploy/tenants/*)에 자동 배포
 # AWS 인증: OIDC (액세스 키 없음). 레포 Variables: AWS_ROLE_ARN, ECR_REGISTRY
 name: cd
 
@@ -40,11 +40,11 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 \
             -t "${{ vars.ECR_REGISTRY }}/kkn-board-api:$TAG" --push .
 
-      - name: Update k8s/prod image tag (GitOps)
+      - name: Update image tag for all tenants (GitOps)
         run: |
-          sed -i -E "s#newName: .*/kkn-board-api#newName: ${{ vars.ECR_REGISTRY }}/kkn-board-api#; s#newTag: .*#newTag: \"$TAG\"#" k8s/prod/kustomization.yaml
+          sed -i -E "s#^  repository: .*#  repository: ${{ vars.ECR_REGISTRY }}/kkn-board-api#; s#^  tag: .*#  tag: \"$TAG\"#" deploy/values-prod.yaml
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add k8s/prod/kustomization.yaml
+          git add deploy/values-prod.yaml
           git commit -m "deploy: kkn-board-api $TAG [skip ci]"
           git push

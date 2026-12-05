@@ -1,0 +1,46 @@
+# ArgoCD ApplicationSet: deploy/tenants/*.yaml 파일 하나 = 테넌트 하나 = Application 하나
+#  - 차트(deploy/chart)는 하나, 값 파일만 테넌트마다 다름
+#  - 파일을 추가하면 테넌트가 생기고, 지우면 그 테넌트의 Pod·노드풀이 정리됨 (prune)
+#  - 이미지 태그(deploy/values-prod.yaml)는 모든 테넌트가 같이 씀 → 한 번 머지로 전 테넌트 배포
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: kkn-board-tenants
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/KyunyeonKim/kkn-board-api.git
+        revision: main
+        files:
+          - path: deploy/tenants/*.yaml
+  template:
+    metadata:
+      name: 'kkn-board-api-{{ .tenant }}'
+      labels:
+        kkn-board/tenant: '{{ .tenant }}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/KyunyeonKim/kkn-board-api.git
+        targetRevision: main
+        path: deploy/chart
+        helm:
+          valueFiles:
+            - ../values-prod.yaml
+            - '../tenants/{{ .path.filename }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: kkn-board
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: ["RespectIgnoreDifferences=true"]
+        retry:
+          limit: 5
+          backoff: { duration: 30s, factor: 2, maxDuration: 5m }
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          jsonPointers: ["/spec/replicas"]   # Pod 수는 HPA가 관리

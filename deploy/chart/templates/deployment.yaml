@@ -1,34 +1,46 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: kkn-board-api
+  name: {{ include "kkn.name" . }}
+  labels:
+    {{- include "kkn.labels" . | nindent 4 }}
 spec:
-  replicas: 2                               # HPA가 2~6개 사이로 조절
+  replicas: {{ .Values.replicas.min }}
   revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 0                     # 배포 중에도 항상 2개 이상 유지
+      maxUnavailable: 0        # 배포 중에도 최소 개수 유지
       maxSurge: 1
   selector:
     matchLabels:
-      app: kkn-board-api
+      {{- include "kkn.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        app: kkn-board-api
+        {{- include "kkn.selectorLabels" . | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: 40
-      # [토폴로지 분배] AZ마다 Pod 수를 고르게 (AZ 하나가 죽어도 다른 AZ의 Pod가 응답)
+      {{- if .Values.nodePool.enabled }}
+      # [노드셀렉터 + 톨러레이션] 이 테넌트 전용 노드에만 배치
+      nodeSelector:
+        kkn-board/tenant: {{ .Values.tenant | quote }}
+      tolerations:
+        - key: kkn-board/tenant
+          operator: Equal
+          value: {{ .Values.tenant | quote }}
+          effect: NoSchedule
+      {{- end }}
+      # [토폴로지 분배] AZ마다 고르게
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
-              app: kkn-board-api
+              {{- include "kkn.selectorLabels" . | nindent 14 }}
       affinity:
-        # [파드 안티 어피니티] 같은 앱 Pod끼리는 가능하면 다른 노드에 (노드 하나 장애 대비)
+        # [파드 안티 어피니티] 같은 테넌트 Pod끼리 다른 노드로
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
@@ -36,9 +48,8 @@ spec:
                 topologyKey: kubernetes.io/hostname
                 labelSelector:
                   matchLabels:
-                    app: kkn-board-api
-        # [노드 어피니티 · 선호] 가능하면 Graviton(arm64) 노드 — 같은 성능에 더 저렴
-        # 이미지는 cd.yml에서 amd64·arm64 둘 다 빌드하므로 어느 노드든 실행 가능
+                    {{- include "kkn.selectorLabels" . | nindent 20 }}
+        # [노드 어피니티 · 선호] Graviton(arm64) 우선
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 50
@@ -52,64 +63,47 @@ spec:
         runAsUser: 1000
       containers:
         - name: kkn-board-api
-          image: kkn-board-api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           ports:
             - containerPort: 8080
           env:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=75"
+            # 이 Pod들은 이 테넌트의 도메인 → 스키마만 처리 (다른 도메인은 404)
+            - name: TENANT_MAPPING
+              value: {{ include "kkn.tenantMapping" . | quote }}
+            - name: TENANT_FALLBACK_TO_DEFAULT
+              value: "false"
+            - name: TENANT_TRUST_FORWARDED_HOST
+              value: "false"
           envFrom:
-            - configMapRef:
-                name: kkn-board-api-config   # 도메인별 스키마 매핑
             - secretRef:
-                name: kkn-board-api-secret   # External Secrets가 만든 Secret
+                name: kkn-board-api-secret     # DB URL·계정 (External Secrets, 모든 테넌트 공용)
           lifecycle:
             preStop:
               exec:
                 command: ["sh", "-c", "sleep 10"]
           startupProbe:
-            httpGet:
-              path: /actuator/health/liveness
-              port: 8080
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
             periodSeconds: 5
             failureThreshold: 30
           readinessProbe:
-            httpGet:
-              path: /actuator/health/readiness
-              port: 8080
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
             periodSeconds: 5
           livenessProbe:
-            httpGet:
-              path: /actuator/health/liveness
-              port: 8080
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
             periodSeconds: 10
           resources:
-            requests:
-              cpu: 250m
-              memory: 512Mi
-            limits:
-              memory: 1Gi
+            {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true      # 컨테이너 파일 변조 방지 (쓰기는 /tmp만)
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           volumeMounts:
             - name: tmp
-              mountPath: /tmp                 # Tomcat 임시 파일 위치
+              mountPath: /tmp
       volumes:
-        # [emptyDir] Pod가 살아 있는 동안만 쓰는 임시 공간 (Pod 삭제 시 함께 삭제)
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: kkn-board-api
-spec:
-  selector:
-    app: kkn-board-api
-  ports:
-    - port: 8080
-      targetPort: 8080

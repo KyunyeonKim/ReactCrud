@@ -13,7 +13,7 @@
 ![Terraform](https://img.shields.io/badge/Terraform-IaC-844FBA?logo=terraform&logoColor=white)
 ![ArgoCD](https://img.shields.io/badge/ArgoCD-GitOps-EF7B4D?logo=argo&logoColor=white)
 
-[프론트 레포 kkn-board-web](https://github.com/KyunyeonKim/kkn-board-web) · [작업 기록 WORK_LOG](WORK_LOG.md) · [📚 공부 자료](docs/STUDY.md)
+[프론트 레포 kkn-board-web](https://github.com/KyunyeonKim/kkn-board-web) · [작업 기록 WORK_LOG](WORK_LOG.md) · [📚 공부 자료](docs/STUDY.md) · [🚀 배포 가이드](docs/DEPLOY_GUIDE.md)
 
 </div>
 
@@ -207,8 +207,8 @@ flowchart LR
     end
     subgraph K8G["클러스터 안"]
         BS["infra/scripts/bootstrap.sh"] --> PLAT["infra/k8s-platform/<br/>Gateway · SecretStore"]
-        BS --> ARGO["infra/argocd/<br/>Application"]
-        ARGO -- "자동 배포" --> PROD["k8s/prod/"]
+        BS --> ARGO["infra/argocd/<br/>ApplicationSet"]
+        ARGO -- "자동 배포" --> PROD["deploy/<br/>차트 1개 + tenants/*.yaml"]
     end
     subgraph CIG[".github/workflows"]
         CI["ci.yml<br/>테스트"]
@@ -240,13 +240,16 @@ flowchart LR
 | `k8s/10-kkn-board-db.yaml` | (로컬 K8s) MySQL StatefulSet · PVC | 로컬 K8s |
 | `k8s/20-kkn-board-api.yaml` | (로컬 K8s) API Deployment · Actuator 프로브 · DB 대기 initContainer | 로컬 K8s |
 | `k8s/db-secret.env` | (로컬 K8s) Secret 원본 값 | 로컬 K8s |
-| `k8s/prod/` | 운영 매니페스트: API · HPA · PDB · HTTPRoute · TargetGroupConfiguration · ExternalSecret | 운영 (ArgoCD) |
+| `deploy/chart/` | 운영 Helm 차트 **1개**: Deployment · Service · HPA · PDB · HTTPRoute · TargetGroupConfiguration · 전용 NodePool | 운영 (ArgoCD) |
+| `deploy/tenants/*.yaml` | 테넌트(스키마)별 값: 도메인 · 스키마 · Pod 수 · 전용 노드 여부. **파일 1개 = 테넌트 1개** | 운영 (ArgoCD) |
+| `deploy/values-prod.yaml` | 전 테넌트 공통 이미지 태그 (cd.yml이 갱신) | 운영 |
+| `deploy/shared/` | 공용 DB 접속 Secret (ExternalSecret) | 운영 (ArgoCD) |
 | `src/main/resources/db/migration/` | Flyway DB 스키마 (`V1__create_board.sql`) | 항상 |
 | `infra/terraform/` | AWS 전체 (VPC · EKS · RDS · ECR · Secrets · CloudFront · WAF · OIDC · 알람) | 운영 구축 |
 | `infra/k8s-platform/` | GatewayClass · 내부 ALB Gateway · ClusterSecretStore | 운영 구축 |
-| `infra/argocd/` | ArgoCD Application (`k8s/prod` 자동 배포) | 운영 구축 |
-| `infra/scripts/bootstrap.sh` | Terraform 이후 클러스터 초기 설정 + CloudFront `/api` 연결 | 운영 구축 |
-| `.github/workflows/ci.yml` · `cd.yml` | 테스트 / 이미지 빌드 → ECR → `k8s/prod` 태그 갱신 | PR · main 푸시 |
+| `infra/argocd/` | ArgoCD: 공용 Application + 테넌트별 ApplicationSet | 운영 구축 |
+| `infra/scripts/bootstrap.sh` · `teardown.sh` | 클러스터 초기 설정 + CloudFront `/api` 연결 / 전체 삭제 | 운영 구축 · 정리 |
+| `.github/workflows/ci.yml` · `cd.yml` | 테스트 / 이미지 빌드 → ECR → `deploy/` 태그 갱신 | PR · main 푸시 |
 | `kkn-board.code-workspace` · `.vscode/` | 두 레포 한 창 열기 · F5로 Spring + `npm start` 동시 실행 · 태스크 버튼 | 개발 |
 
 </details>
@@ -280,7 +283,7 @@ flowchart LR
     GH --> CI["ci.yml<br/>테스트"]
     GH --> CDY["cd.yml<br/>이미지 빌드"]
     CDY -- "OIDC · 임시 권한" --> ECR[("📦 ECR<br/>커밋 해시 태그")]
-    CDY -- "k8s/prod 태그 커밋" --> GH
+    CDY -- "deploy/values-prod.yaml 태그 커밋" --> GH
     ARGO["🐙 ArgoCD"] -- "Git 감시" --> GH
     ARGO -- "자동 반영" --> EKS["☁️ EKS"]
     ECR -. "pull" .-> EKS
@@ -322,7 +325,7 @@ terraform apply                                   # 1차: VPC · EKS · RDS · E
 ../scripts/bootstrap.sh
 
 # 2) 출력된 github_variables 를 각 GitHub 레포 Settings → Variables 에 등록
-# 3) main 에 푸시 → cd.yml 이 이미지 푸시 + k8s/prod 갱신 → ArgoCD 자동 배포
+# 3) main 에 푸시 → cd.yml 이 이미지 푸시 + deploy/values-prod.yaml 갱신 → ArgoCD 자동 배포
 ```
 
 ### 어느 파일에 무엇이 세팅됐나
@@ -341,7 +344,7 @@ terraform apply                                   # 1차: VPC · EKS · RDS · E
 | RDS 알람 → SNS → 이메일 | `infra/terraform/monitoring.tf` |
 | 내부 ALB Gateway · SecretStore | `infra/k8s-platform/*.yaml` |
 | ArgoCD 앱 | `infra/argocd/kkn-board-api-prod.yaml` |
-| 운영 Pod · HPA · PDB · AZ 분산 · 안티 어피니티 · arm64 선호 · 읽기 전용 파일시스템(emptyDir /tmp) · 라우트 · ExternalSecret | `k8s/prod/*.yaml` |
+| 운영 Pod · HPA · PDB · AZ 분산 · 안티 어피니티 · arm64 선호 · 읽기 전용 파일시스템(emptyDir /tmp) · 라우트 · ExternalSecret | `deploy/chart/templates/*.yaml` |
 | Actuator 프로브 · graceful shutdown · Flyway | `pom.xml` · `application.properties` · `db/migration/` |
 | non-root 실행 | `Dockerfile` |
 | CI / CD | `.github/workflows/ci.yml` · `cd.yml` |
@@ -384,14 +387,32 @@ flowchart LR
 
 | 변수 | 의미 | 로컬 | 운영 |
 |---|---|---|---|
-| `TENANT_MAPPING` | `도메인=스키마` 목록, `default` = 기본 스키마, **비우면 단일 스키마** | `localhost=default,a.localhost=board_a,b.localhost=board_b` | `k8s/prod/configmap.yaml` |
+| `TENANT_MAPPING` | `도메인=스키마` 목록, `default` = 기본 스키마, **비우면 단일 스키마** | `localhost=default,a.localhost=board_a,b.localhost=board_b` | `deploy/tenants/<테넌트>.yaml` |
 | `TENANT_FALLBACK_TO_DEFAULT` | 모르는 도메인 → 기본 스키마(`true`) / 404(`false`) | `true` | `false` |
 | `TENANT_TRUST_FORWARDED_HOST` | `X-Forwarded-Host` 믿기 (개발 서버 프록시용) | `true` | `false` |
 
+**운영 배포 구조 — 차트 1개, 테넌트별 Pod·노드**
+
+```mermaid
+flowchart LR
+    CF["CloudFront<br/>Host 유지"] --> ALB["내부 ALB<br/>HTTPRoute hostnames"]
+    ALB -- "a.board.example.com" --> PA["kkn-board-api-a<br/>Pod 2~10"]
+    ALB -- "그 외 도메인" --> PM["kkn-board-api-main<br/>Pod 2~6"]
+    PA --> NA["NodePool a<br/>a 전용 노드"]
+    PM --> NG["general-purpose<br/>공용 노드"]
+    PA --> SA[("RDS · board_a")]
+    PM --> SM[("RDS · boarddb")]
+```
+
+- **차트(`deploy/chart`)·이미지는 하나** → 머지 한 번으로 모든 테넌트가 같은 버전으로 배포
+- ArgoCD **ApplicationSet**이 `deploy/tenants/*.yaml` 파일마다 Application을 만듦 → 테넌트마다 Deployment·HPA·PDB·HTTPRoute가 따로
+- `nodePool.enabled: true` 인 테넌트는 **전용 NodePool**(테인트 + nodeSelector)에만 뜸 → 그 테넌트 트래픽이 늘면 HPA가 Pod를, Auto Mode가 그 테넌트 노드만 늘림. 다른 테넌트는 영향 없음
+- 각 Pod는 `TENANT_MAPPING` 에 **자기 도메인 하나만** 가져서 다른 테넌트 요청은 404
+
 **테넌트 추가 (운영)**
-1. `k8s/prod/configmap.yaml` 의 `TENANT_MAPPING` 에 `c.board.example.com=board_c` 추가
+1. `deploy/tenants/a.yaml.example` 을 복사해 `deploy/tenants/c.yaml` 생성 (`tenant: c`, `schema: board_c`, `host: c.board.example.com`)
 2. `infra/terraform/terraform.tfvars` 의 `domain_names` 에 `c.board.example.com` 추가 → `terraform apply` (인증서·DNS·CloudFront)
-3. main 머지 → ArgoCD 배포 → 앱이 켜지며 `board_c` 스키마 자동 생성
+3. main 머지 → ArgoCD가 `kkn-board-api-c` 생성 → 앱이 켜지며 `board_c` 스키마 자동 생성
 
 **로컬에서 확인**
 ```bash
@@ -409,7 +430,7 @@ curl localhost:8080/api/board                            # 기본 스키마 (boa
 | `tenant/SchemaMultiTenantConnectionProvider.java` · `TenantIdentifierResolver.java` · `TenancyConfig.java` | Hibernate SCHEMA 멀티테넌시 연결 |
 | `tenant/TenantFlywayMigrator.java` | 스키마별 Flyway 마이그레이션 |
 | `k8s/initdb/01-grant-tenant-schemas.sh` | 로컬 MySQL: 앱 계정에 `board_*` 스키마 권한 (Docker·로컬 K8s 공용) |
-| `k8s/prod/configmap.yaml` | 운영 매핑 |
+| `deploy/tenants/<테넌트>.yaml` · `deploy/chart/` · `infra/argocd/kkn-board-tenants.yaml` | 운영: 테넌트별 Deployment·노드풀 |
 | `infra/terraform/frontend.tf` | 여러 도메인(`domain_names`) · 인증서 SAN · `/api` Host 전달(AllViewer) |
 
 > ⚠️ **도메인별 스키마는 데이터 분리이지 인증이 아닙니다.** 로그인·권한 기능을 붙일 때도 테넌트별로 확인해야 합니다.

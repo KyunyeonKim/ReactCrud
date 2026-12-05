@@ -1,12 +1,13 @@
-# ALB → Pod IP 직접 전달 + Actuator 헬스체크
 apiVersion: gateway.k8s.aws/v1
 kind: TargetGroupConfiguration
 metadata:
-  name: kkn-board-api
+  name: {{ include "kkn.name" . }}
+  labels:
+    {{- include "kkn.labels" . | nindent 4 }}
 spec:
   targetReference:
     kind: Service
-    name: kkn-board-api
+    name: {{ include "kkn.name" . }}
   defaultConfiguration:
     targetType: ip
     healthCheckConfig:

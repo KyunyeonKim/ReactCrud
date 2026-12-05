@@ -1,0 +1,7 @@
+# 모든 테넌트가 함께 쓰는 것: DB 접속 정보 Secret (External Secrets → Secrets Manager)
+# 네임스페이스 kkn-board 는 infra/k8s-platform/10-gateway.yaml 이 만듦
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kkn-board
+resources:
+  - external-secret.yaml

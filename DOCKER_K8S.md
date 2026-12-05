@@ -4,7 +4,7 @@
 - `Dockerfile` : Maven 빌드 → JRE 11 실행 이미지 (`kkn-board-api:1.0`)
 - `docker-compose.yml` : MySQL 8 + 백엔드. DB 접속정보는 `SPRING_DATASOURCE_*` 환경변수로 주입
 - `k8s/` : 로컬 쿠버네티스용 (namespace · MySQL StatefulSet · API)
-- `k8s/prod/` : 운영용 (RDS · External Secrets · HPA · PDB · Gateway HTTPRoute) — ArgoCD가 배포
+- `deploy/` : 운영용 (RDS · External Secrets · HPA · PDB · Gateway HTTPRoute) — ArgoCD가 배포
 
 로컬에서 IDE로 실행할 땐 기존 `application.properties`(localhost:3306) 그대로 동작합니다.
 
