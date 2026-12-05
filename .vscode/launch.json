@@ -6,14 +6,14 @@
       "name": "Spring (로컬 MySQL 3306)",
       "request": "launch",
       "mainClass": "com.boardback.boardback.BoardbackApplication",
-      "projectName": "boardback"
+      "projectName": "kkn-board-api"
     },
     {
       "type": "java",
       "name": "Spring (도커 DB 3307)",
       "request": "launch",
       "mainClass": "com.boardback.boardback.BoardbackApplication",
-      "projectName": "boardback",
+      "projectName": "kkn-board-api",
       "preLaunchTask": "도커 DB만 띄우기",
       "env": {
         "SPRING_DATASOURCE_URL": "jdbc:mysql://localhost:3307/boarddb?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&serverTimezone=Asia/Seoul"

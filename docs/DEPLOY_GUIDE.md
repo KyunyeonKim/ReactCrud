@@ -119,14 +119,14 @@ flowchart TB
 # [준비] 1회
 brew install terraform awscli kubectl
 aws configure sso && export AWS_PROFILE=kkn
-cd ~/ReactCrud/infra/terraform
+cd ~/kkn-board-api/infra/terraform
 cp terraform.tfvars.example terraform.tfvars      # admin_cidrs, alarm_email 등
 
 # [6] AWS 리소스 생성 (EKS·RDS·ECR·CloudFront·ArgoCD) 💰
 terraform init && terraform plan && terraform apply
 
 # [7] 클러스터 초기 설정 + CloudFront /api 연결
-cd ~/ReactCrud && ./infra/scripts/bootstrap.sh
+cd ~/kkn-board-api && ./infra/scripts/bootstrap.sh
 
 # [8] 출력값을 GitHub 레포 Variables 에 등록
 terraform -chdir=infra/terraform output github_variables
@@ -152,7 +152,7 @@ curl "$(terraform -chdir=infra/terraform output -raw site_url)/api/board"
 
 ⌨️ **명령**
 ```bash
-cd ~/ReactCrud
+cd ~/kkn-board-api
 docker compose down -v                 # DB 초기화 (테넌트 권한 스크립트 실행용)
 docker compose up -d --build
 docker compose logs -f kkn-board-api   # "Started BoardbackApplication" 나오면 Ctrl+C
@@ -161,7 +161,7 @@ curl localhost:8080/actuator/health/readiness        # {"status":"UP"}
 curl localhost:8080/api/board                        # []
 curl -H "Host: a.localhost" localhost:8080/api/board # board_a 스키마
 
-cd ~/reactcrudpront && npm install && npm start      # http://localhost:3000 에서 글쓰기
+cd ~/kkn-board-web && npm install && npm start      # http://localhost:3000 에서 글쓰기
 ```
 
 ✅ **확인**
@@ -248,7 +248,7 @@ echo $BUCKET
 
 ⌨️ **명령**
 ```bash
-cd ~/ReactCrud/infra/terraform
+cd ~/kkn-board-api/infra/terraform
 cp terraform.tfvars.example terraform.tfvars    # Git 제외 파일
 curl -s ifconfig.me                             # 내 공인 IP
 ```
@@ -311,7 +311,7 @@ kubectl get ns                   # argocd, external-secrets 가 보이면 OK
 
 ⌨️ **명령**
 ```bash
-cd ~/ReactCrud
+cd ~/kkn-board-api
 ./infra/scripts/bootstrap.sh
 ```
 
@@ -476,7 +476,7 @@ kubectl get nodes -L kkn-board/tenant -w   # a 노드만 증가, main 은 그대
 
 ⌨️ **명령**
 ```bash
-cd ~/ReactCrud
+cd ~/kkn-board-api
 ./infra/scripts/teardown.sh
 ```
 스크립트가 하는 일: (확인 문구 `delete` 입력) → ArgoCD 앱 삭제(테넌트 Pod·노드풀 정리) → Gateway(ALB) 삭제 → S3 버킷 비우기 → `terraform destroy`
